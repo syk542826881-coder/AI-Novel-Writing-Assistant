@@ -52,6 +52,16 @@
 
 - [Backend testing](./architecture/testing.md)：后端 `node:test` 脚本的运行方式与目录约定。
 
+
+### `docs/engineering`
+
+Phase 0 工程入口、上游边界、验证手册与 Drama 迁移前基线：
+
+- [PHASE0.md](./engineering/PHASE0.md)
+- [UPSTREAM.md](./engineering/UPSTREAM.md)
+- [phase0-verification.md](./engineering/phase0-verification.md)
+- [drama-migration-baseline.md](./engineering/drama-migration-baseline.md)
+
 ### `docs/wiki`
 
 用于沉淀长期项目知识，帮助未来开发者和 AI Agent 理解关键架构决策、工作流边界、运行协议、调试经验和产品设计依据。

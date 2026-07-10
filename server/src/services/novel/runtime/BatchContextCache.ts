@@ -1,5 +1,8 @@
 import { prisma } from "../../../db/prisma";
-import { novelEventBus } from "../../../events";
+// Import EventBus singleton directly — not the events barrel.
+// The barrel also loads registerNovelEventHandlers, which re-enters novel services
+// while BatchContextCache is still initializing (CJS partial export: novelEventBus.on).
+import { novelEventBus } from "../../../events/EventBus";
 import type { NovelEvent } from "../../../events/types";
 
 /**

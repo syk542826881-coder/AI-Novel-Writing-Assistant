@@ -31,6 +31,7 @@ import { getAutoDirectorFollowUpOverview } from "@/api/autoDirectorFollowUps";
 import { getTaskOverview } from "@/api/tasks";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { featureFlags } from "@/config/featureFlags";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -52,7 +53,12 @@ const navGroups: NavGroup[] = [
       { to: "/", label: "首页", icon: House },
       { to: "/help", label: "新手上路", icon: CircleHelp },
       { to: "/novels", label: "小说列表", icon: BookOpenText },
-      { to: "/drama", label: "短剧工作台", icon: MonitorPlay, disabled: true },
+      {
+        to: "/drama",
+        label: "短剧工作台",
+        icon: MonitorPlay,
+        disabled: !featureFlags.dramaV1Enabled,
+      },
       { to: "/comic", label: "漫画工作台", icon: SquareStack },
       { to: "/creative-hub", label: "创作中枢", icon: LayoutDashboard },
       { to: "/book-analysis", label: "拆书", icon: ScanSearch },
@@ -240,10 +246,14 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
               const isNovelEntry = item.to === "/novels";
 
               if (item.disabled) {
+                const disabledHint =
+                  item.to === "/drama"
+                    ? "短剧入口默认关闭；开发时可设置 VITE_DRAMA_V1_ENABLED=true"
+                    : "即将推出";
                 return (
                   <div
                     key={item.to}
-                    title={collapsed ? item.label : "即将推出"}
+                    title={collapsed ? item.label : disabledHint}
                     className={cn(
                       "relative flex cursor-not-allowed items-center rounded-md text-sm opacity-40",
                       collapsed ? "justify-center px-2 py-2.5" : "py-2 pl-4 pr-2",
@@ -254,7 +264,9 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
                       <span className="truncate">{item.label}</span>
                     ) : null}
                     {!collapsed ? (
-                      <span className="ml-auto text-[10px] text-muted-foreground/60">即将推出</span>
+                      <span className="ml-auto text-[10px] text-muted-foreground/60">
+                        {item.to === "/drama" ? "未启用" : "即将推出"}
+                      </span>
                     ) : null}
                   </div>
                 );

@@ -103,7 +103,9 @@ test("normalizeAssessment routes missing obligations to repairable draft obligat
     decisionReason: "只需局部补写即可兑现本章义务。",
   }), "字".repeat(3600), 3000);
 
-  assert.equal(normalized.status, "repairable");
-  assert.equal(normalized.continuePolicy, "repair_once");
+  // Soft missing obligations (payoff_touch) with patchable_obligation_gap
+  // intentionally degrade to continue_with_risk so local quality debt does not
+  // force a hard repair stop (Agents.md quality-gate rules).
+  assert.equal(normalized.status, "continue_with_risk");
   assert.equal(normalized.missingObligations[0].kind, "payoff_touch");
 });

@@ -35,6 +35,16 @@ const WorldWorkspace = lazy(() => import("@/pages/worlds/WorldWorkspace"));
 const WritingFormulaPage = lazy(() => import("@/pages/writingFormula/WritingFormulaPage"));
 const CharacterLibrary = lazy(() => import("@/pages/characters/CharacterLibrary"));
 
+const dramaRoutes: RouteObject[] = featureFlags.dramaV1Enabled
+  ? [
+      { path: "drama", element: <DramaWorkspacePage /> },
+      { path: "drama/projects/:id", element: <DramaProjectPage /> },
+    ]
+  : [
+      { path: "drama", element: <Navigate to="/" replace /> },
+      { path: "drama/projects/:id", element: <Navigate to="/" replace /> },
+    ];
+
 const routes: RouteObject[] = [
   {
     path: "/",
@@ -48,8 +58,7 @@ const routes: RouteObject[] = [
       { path: "novels/:id/preview", element: <NovelPreview /> },
       { path: "novels/:id/edit", element: <NovelEdit /> },
       { path: "novels/:id/chapters/:chapterId", element: <NovelChapterEdit /> },
-      { path: "drama", element: <DramaWorkspacePage /> },
-      { path: "drama/projects/:id", element: <DramaProjectPage /> },
+      ...dramaRoutes,
       { path: "comic", element: <ComicWorkspacePage /> },
       { path: "comic/projects/:id", element: <ComicProjectPage /> },
       { path: "creative-hub", element: <CreativeHubPage /> },

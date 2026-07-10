@@ -39,3 +39,6 @@ server/prisma-diff-migrations-to-schema.sql
 .spec-workflow/
 .codex-backups/
 .cursor/
+
+# Local toolchain (Phase 0 worker Node binary)
+.tools/

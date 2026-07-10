@@ -158,12 +158,25 @@ function withPatchedPrisma(store, fn) {
   };
 
   prisma.bookAnalysis.findUnique = async (args) => {
+    // Budget guard reads usedTokens before write; must take priority over status-only probes.
+    if (args?.select?.budgetTokens || args?.select?.usedTokens) {
+      return { budgetTokens: store.budgetTokens, usedTokens: store.usedTokens };
+    }
     if (args?.select?.status) return { status: "succeeded" };
-    return createAnalysis();
+    return {
+      ...createAnalysis(),
+      budgetTokens: store.budgetTokens,
+      usedTokens: store.usedTokens,
+    };
   };
   prisma.bookAnalysis.update = async ({ data }) => {
-    const increment = data?.usedTokens?.increment ?? 0;
-    store.usedTokens += increment;
+    // Production BookAnalysisBudgetGuard writes absolute usedTokens, not Prisma increment.
+    if (typeof data?.usedTokens === "number") {
+      store.usedTokens = data.usedTokens;
+    } else {
+      const increment = data?.usedTokens?.increment ?? 0;
+      store.usedTokens += increment;
+    }
     return { budgetTokens: store.budgetTokens, usedTokens: store.usedTokens };
   };
   prisma.bookAnalysisCharacter.findMany = async (args = {}) => {

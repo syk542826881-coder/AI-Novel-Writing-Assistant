@@ -13,3 +13,15 @@ similar services to third parties.
 
 Please comply with the open-source license terms and obtain the appropriate
 authorization where applicable.
+
+---------------------------------------------------------------------------
+Short Drama Script Engine (短剧剧作引擎) display-name note
+---------------------------------------------------------------------------
+
+This tree is a controlled secondary-development baseline of the upstream
+project named above. The product display name used in this fork is:
+
+  短剧剧作引擎
+
+Upstream copyright, license, and dual-license commercial terms remain in
+force. Package names under @ai-novel/* are retained for compatibility.

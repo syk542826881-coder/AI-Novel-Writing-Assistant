@@ -157,35 +157,46 @@ test("auto director replan notice audit records a reminder instead of an auto-ap
 });
 
 test("auto director auto-approval audit loads the latest 10 records per novel", async () => {
+  // Production loads once with novelId.in, then keeps top-10 per novel in memory.
   const originalFindMany = prisma.autoDirectorAutoApprovalRecord.findMany;
   const calls = [];
   prisma.autoDirectorAutoApprovalRecord.findMany = async ({ where, orderBy, take }) => {
     calls.push({ where, orderBy, take });
-    const novelId = where.novelId;
-    const count = novelId === "novel_a" ? 12 : 2;
-    return Array.from({ length: Math.min(count, take) }, (_, index) => ({
-      id: `${novelId}_${index}`,
-      taskId: `task_${novelId}`,
-      novelId,
-      approvalPointCode: "structured_outline_ready",
-      approvalPointLabel: "节奏拆章完成后继续",
-      checkpointType: "chapter_batch_ready",
-      checkpointSummary: null,
-      summary: `${novelId} 自动通过 ${index}`,
-      stage: "structured_outline",
-      scopeLabel: "全书",
-      eventId: `${novelId}:event:${index}`,
-      createdAt: new Date(`2026-04-22T10:${String(30 - index).padStart(2, "0")}:00.000Z`),
-    }));
+    const novelIds = where.novelId?.in ?? [where.novelId];
+    const rows = [];
+    for (const novelId of novelIds) {
+      const count = novelId === "novel_a" ? 12 : 2;
+      for (let index = 0; index < count; index += 1) {
+        rows.push({
+          id: `${novelId}_${index}`,
+          taskId: `task_${novelId}`,
+          novelId,
+          approvalPointCode: "structured_outline_ready",
+          approvalPointLabel: "节奏拆章完成后继续",
+          checkpointType: "chapter_batch_ready",
+          checkpointSummary: null,
+          summary: `${novelId} 自动通过 ${index}`,
+          stage: "structured_outline",
+          scopeLabel: "全书",
+          eventId: `${novelId}:event:${index}`,
+          createdAt: new Date(`2026-04-22T10:${String(30 - index).padStart(2, "0")}:00.000Z`),
+        });
+      }
+    }
+    // Mirror prisma orderBy desc createdAt then id
+    return rows.sort((left, right) => {
+      const createdAtDiff = right.createdAt.getTime() - left.createdAt.getTime();
+      if (createdAtDiff !== 0) return createdAtDiff;
+      return right.id.localeCompare(left.id);
+    });
   };
 
   try {
     const rows = await loadRecentAutoDirectorAutoApprovalRecords(["novel_a", "novel_b", "novel_a"]);
 
-    assert.deepEqual(calls.map((call) => [call.where, call.take]), [
-      [{ novelId: "novel_a" }, 10],
-      [{ novelId: "novel_b" }, 10],
-    ]);
+    assert.equal(calls.length, 1);
+    assert.deepEqual(calls[0].where, { novelId: { in: ["novel_a", "novel_b"] } });
+    assert.equal(calls[0].take, undefined);
     assert.deepEqual(calls[0].orderBy, [{ createdAt: "desc" }, { id: "desc" }]);
     assert.equal(rows.filter((row) => row.novelId === "novel_a").length, 10);
     assert.equal(rows.filter((row) => row.novelId === "novel_b").length, 2);

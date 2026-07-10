@@ -1,4 +1,14 @@
-﻿# AI 小说创作工作台 / AI Novel Production Engine
+# 短剧剧作引擎
+
+> **工程状态：Phase 0 开发基线（非生产）**
+> 本仓库是 [AI Novel Writing Assistant](https://github.com/ExplosiveCoderflome/AI-Novel-Writing-Assistant) 的受控二次开发基线（上游 commit `7785b0569bb0e95244238245b75ce3c79a8e028a`）。
+> 产品显示名：**短剧剧作引擎**。包名与 monorepo 路径保持上游兼容（`@ai-novel/*`），不做全仓机械改名。
+> 工程入口与阶段边界见 [docs/engineering/PHASE0.md](./docs/engineering/PHASE0.md)；上游边界见 [docs/engineering/UPSTREAM.md](./docs/engineering/UPSTREAM.md)。
+> Phase 0 验收：`pnpm run verify:phase0`（本地聚合门）+ `pnpm run audit:prod`（生产 critical/high=0）
+
+---
+
+# AI 小说创作工作台 / AI Novel Production Engine
 一个面向长篇小说创作的 AI Native 开源项目。
 
 当前开发主线：
@@ -297,10 +307,10 @@
 
 ### 环境要求
 
-- Node.js `^20.19.0 || ^22.12.0 || >=24.0.0`
-  推荐直接使用 `20.19.x LTS`
+- Node.js `>=24.0.0`（Phase 0 契约；见 `.nvmrc` = `24`）
+  推荐直接使用 `24.x` LTS；不再以 Node 20/22 作为本 fork 开发基线
 - pnpm `>= 10.6`
-  推荐直接使用仓库声明的 `pnpm@10.6.0`
+  推荐直接使用仓库声明的 `pnpm@10.6.0`（Corepack：`corepack enable && corepack prepare pnpm@10.6.0 --activate`）
 - 至少一组可用的 LLM API Key
   也可以先把项目跑起来，再在页面里配置
 - 如果你要完整体验知识库 / RAG，再额外准备可用的 Qdrant

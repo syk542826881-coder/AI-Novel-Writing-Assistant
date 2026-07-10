@@ -56,6 +56,7 @@ import { qualityDebtSettingsService } from "./services/settings/QualityDebtSetti
 import { DirectorWorker } from "./workers/directorWorker";
 import { cleanupLogDirectory, resolveLogRetentionConfig } from "./platform/logging/logRetention";
 import { resolveLogsRoot } from "./runtime/appPaths";
+import { featureFlags } from "./config/featureFlags";
 
 getSharedNovelServices();
 registerNovelEventHandlers(novelEventBus);
@@ -74,6 +75,18 @@ morgan.token("error-message", (_req, res) => {
 function parseEnvFlag(value: string | undefined, defaultValue: boolean): boolean {
   if (value === undefined) return defaultValue;
   return value === "true" || value === "1";
+}
+
+function createDramaDisabledRouter() {
+  const router = express.Router();
+  router.use((_req, res) => {
+    const response: ApiResponse<null> = {
+      success: false,
+      error: "短剧 V1 入口未启用。开发环境请设置 DRAMA_V1_ENABLED=true。",
+    };
+    res.status(404).json(response);
+  });
+  return router;
 }
 
 export function createApp() {
@@ -132,7 +145,8 @@ export function createApp() {
   app.use("/api/novels/director", novelDirectorRouter);
   app.use("/api/novel-workflows", novelWorkflowsRouter);
   app.use("/api/novels", novelExportRouter);
-  app.use("/api/drama", dramaRouter);
+  // Drama V1 entry gate: default OFF. Existing production router is preserved and only mounted when enabled.
+  app.use("/api/drama", featureFlags.dramaV1Enabled ? dramaRouter : createDramaDisabledRouter());
   app.use("/api/comic", comicRouter);
   app.use("/api/worlds", worldRouter);
   app.use("/api/rag", ragRouter);
