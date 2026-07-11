@@ -62,14 +62,13 @@ test("mobile primary nav keeps core beginner actions visible", () => {
   );
 });
 
-test("mobile more menu contains all non-primary registered pages", () => {
+test("mobile more menu contains the supported visible secondary pages", () => {
   const morePaths = getMobileMoreNavGroups().flatMap((group) => group.items.map((item) => item.to));
 
   assert.deepEqual(
     morePaths,
     [
       "/help",
-      "/drama",
       "/creative-cockpit",
       "/book-analysis",
       "/auto-director/follow-ups",

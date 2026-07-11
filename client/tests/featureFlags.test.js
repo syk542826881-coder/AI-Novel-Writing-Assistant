@@ -15,10 +15,9 @@ test("client dramaV1 flag source defaults off and uses truthy parser", () => {
   assert.doesNotMatch(source, /dramaV1Enabled:\s*isEnabled\([^,]+,\s*true\)/);
 });
 
-test("router and sidebar gate /drama on dramaV1Enabled", () => {
+test("router gates /drama and the default navigation keeps it hidden", () => {
   const router = fs.readFileSync(path.join(root, "src/router/index.tsx"), "utf8");
   const sidebar = fs.readFileSync(path.join(root, "src/components/layout/Sidebar.tsx"), "utf8");
   assert.match(router, /featureFlags\.dramaV1Enabled/);
-  assert.match(sidebar, /featureFlags\.dramaV1Enabled/);
-  assert.match(sidebar, /disabled:\s*!featureFlags\.dramaV1Enabled/);
+  assert.doesNotMatch(sidebar, /to:\s*"\/drama"/);
 });

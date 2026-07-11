@@ -62,7 +62,6 @@ const moreNavGroups: MobileNavGroup[] = [
     title: "创作辅助",
     items: [
       { key: "help", label: "新手上路", to: "/help", group: "more" },
-      { key: "drama", label: "短剧工作台", to: "/drama", group: "creation" },
       { key: "creative-cockpit", label: "短剧驾驶舱", to: "/creative-cockpit", group: "creation" },
       { key: "book-analysis", label: "拆书", to: "/book-analysis", group: "creation" },
       { key: "auto-director-follow-ups", label: "导演跟进", to: "/auto-director/follow-ups", group: "tasks" },
