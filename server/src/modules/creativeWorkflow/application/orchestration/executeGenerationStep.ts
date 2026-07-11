@@ -5,11 +5,6 @@ import { creativeRuntimeService } from "../CreativeRuntimeService";
 import { deterministicCreativeProvider } from "../providers/DeterministicCreativeProvider";
 import { executeCommitStateStep } from "./commitStateStep";
 import { executeExportBuildStep } from "./exportPackage";
-import {
-  materializePromises,
-  materializeRelationships,
-  materializeScenes,
-} from "./materializeContinuity";
 import { parseJson } from "./parseJson";
 import { resolveUpstreamVersionIds } from "./resolveUpstreamVersions";
 
@@ -83,16 +78,6 @@ export async function executeGenerationStep(input: {
       dependsOnVersionIds: dependsOn,
       title: artifactType,
     });
-
-    if (artifactType === ARTIFACT_TYPES.characterGraph) {
-      await materializeRelationships(input.projectId, version.id, generated.content);
-    }
-    if (artifactType === ARTIFACT_TYPES.episodeMap) {
-      await materializePromises(input.projectId, version.id, generated.content);
-    }
-    if (artifactType === ARTIFACT_TYPES.scenePlan) {
-      await materializeScenes(input.projectId, version.id, generated.content);
-    }
 
     await creativeRuntimeService.completeStep({
       stepRunId: stepRun.id,

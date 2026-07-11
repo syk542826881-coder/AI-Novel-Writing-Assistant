@@ -103,6 +103,18 @@ export.build
 | `storyworld` | 接受的地图/人物 + world entities |
 | `series_structure` | 分集地图 + Promise 设置/推进/兑现边 |
 
+## 采纳前审计收口（2026-07-11）
+
+以下事项是 Phase 1 候选纳入 beta/main 前的**阻断性验收项**，不得以“候选已跑通”或后续 Phase 3 再处理为由跳过。
+
+1. **验收资产必须随候选提交**：`creativeWorkflowPhase1.test.js`、Task Center paused 回归测试及其必要夹具必须进入待采纳提交；报告中的通过结果必须能在该提交、干净临时 SQLite 与 Node 24 上独立复现。
+2. **确认门必须绑定当前状态与目标产物**：`confirm` 只能在 task 处于 `waiting_confirmation`、且请求 `stepKey` 等于 `currentItemKey` 时执行。提供 `versionId` 时，服务端必须确认它属于当前项目、当前确认步骤对应的 artifact stable key，且仍可接受；不得允许提前确认、跨步骤确认或接受同项目的错误产物类型。
+3. **候选层不得污染正式事实投影**：人物关系、伏笔、分场等在用户接受前可以作为候选 artifact 或候选投影存在，但正式图谱、后续创作上下文与连续性查询不得把它们当作已确认事实。若保留查询行，必须带可筛选的候选/已确认来源状态，并仅向正式读取路径暴露 accepted/locked 来源。
+4. **多表状态转换必须原子化**：版本创建与 supersede、依赖写入、确认决策与步骤推进、以及正式状态提交与事件记录，必须按各自业务边界使用事务；失败或并发请求不得留下半完成版本、孤立依赖、重复正式状态或错误的任务游标。
+5. **迁移和集成验证**：保留 SQLite 空库实际执行；纳入主线前在临时 PostgreSQL 实例执行迁移。完成上述修复后，使用 Node 24 复跑 Phase 1 聚焦测试、client/server typecheck/build、`pnpm verify:phase0` 与 `git diff --check`。
+
+建议新增的回归场景：提前/跨步骤 confirm 拒绝、同项目错误 artifact 的 confirm 拒绝、重复 confirm 幂等、候选关系/伏笔/分场不进入正式读取路径、事务中断回滚、并发确认与并发版本创建。
+
 ## Out of Scope (Phase 1)
 
 - 复杂无限画布编辑（便签、框选、任意节点编辑）

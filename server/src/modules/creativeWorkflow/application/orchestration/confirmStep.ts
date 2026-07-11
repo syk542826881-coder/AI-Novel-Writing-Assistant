@@ -1,7 +1,8 @@
 import { prisma } from "../../../../db/prisma";
-import { ARTIFACT_TYPES } from "../../domain/types";
+import { ARTIFACT_TYPES, stepMeta } from "../../domain/types";
 import { creativeArtifactService } from "../CreativeArtifactService";
 import { creativeRuntimeService } from "../CreativeRuntimeService";
+import { materializePromises, materializeRelationships } from "./materializeContinuity";
 
 export function stableKeyForConfirm(stepKey: string): string {
   switch (stepKey) {
@@ -30,6 +31,13 @@ export async function confirmStep(input: {
   if (!task) throw new Error(`Task not found: ${input.taskId}`);
   const run = task.runs.find((r) => r.runKey === "main") ?? task.runs[0];
   if (!run) throw new Error("Run not found");
+  const meta = stepMeta(input.stepKey);
+  if (!meta || !("requiresConfirmation" in meta) || !meta.requiresConfirmation) {
+    throw new Error(`Step is not a confirmation gate: ${input.stepKey}`);
+  }
+  if (task.status !== "waiting_confirmation" || task.currentItemKey !== input.stepKey) {
+    throw new Error(`Confirmation is not currently available for ${input.stepKey}`);
+  }
 
   let acceptedVersionId = input.versionId ?? null;
 
@@ -92,8 +100,11 @@ export async function confirmStep(input: {
       },
       include: { versions: { orderBy: { version: "desc" }, take: 1 } },
     });
+    if (!artifact) throw new Error(`No artifact to accept for ${input.stepKey}`);
     const version = input.versionId
-      ? await prisma.creativeArtifactVersion.findUnique({ where: { id: input.versionId } })
+      ? await prisma.creativeArtifactVersion.findFirst({
+        where: { id: input.versionId, artifactId: artifact.id },
+      })
       : artifact?.versions[0];
     if (!version) throw new Error(`No version to accept for ${input.stepKey}`);
     await creativeArtifactService.acceptVersion({
@@ -103,6 +114,21 @@ export async function confirmStep(input: {
       lock: input.lock,
     });
     acceptedVersionId = version.id;
+
+    if (input.stepKey === "characters.accept") {
+      await materializeRelationships(
+        task.projectId,
+        version.id,
+        creativeArtifactService.getContent(version),
+      );
+    }
+    if (input.stepKey === "series.accept") {
+      await materializePromises(
+        task.projectId,
+        version.id,
+        creativeArtifactService.getContent(version),
+      );
+    }
 
     const confirmIdempotency = `${task.id}:${input.stepKey}:v1`;
     const existing = await prisma.creativeStepRun.findUnique({

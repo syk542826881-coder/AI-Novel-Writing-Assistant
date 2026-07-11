@@ -72,70 +72,77 @@ export class CreativeArtifactService {
     scopeType?: string | null;
     scopeId?: string | null;
   }) {
-    const artifact = await this.getOrCreateArtifact({
-      projectId: input.projectId,
-      artifactType: input.artifactType,
-      stableKey: input.stableKey,
-      scopeType: input.scopeType,
-      scopeId: input.scopeId,
-      title: input.title,
-    });
-
-    const latest = await prisma.creativeArtifactVersion.findFirst({
-      where: { artifactId: artifact.id },
-      orderBy: { version: "desc" },
-    });
-    const nextVersion = (latest?.version ?? 0) + 1;
-    const contentJson = JSON.stringify(input.content);
-    const contentHash = stableHash(contentJson);
-
-    const version = await prisma.creativeArtifactVersion.create({
-      data: {
-        id: randomUUID(),
-        artifactId: artifact.id,
-        version: nextVersion,
-        status: input.status ?? "candidate",
-        source: input.source ?? "ai",
-        contentJson,
-        contentText: input.contentText ?? null,
-        contentHash,
-        schemaVersion: "v1",
-        promptAssetKey: input.promptAssetKey ?? null,
-        promptVersion: input.promptVersion ?? null,
-        modelRoute: input.modelRoute ?? null,
-        sourceStepRunId: input.sourceStepRunId ?? null,
-      },
-    });
-
-    if (latest && latest.status !== "superseded" && latest.status !== "rejected") {
-      await prisma.creativeArtifactVersion.update({
-        where: { id: latest.id },
-        data: { status: "superseded" },
-      });
-    }
-
-    const dependsOn = input.dependsOnVersionIds ?? [];
-    for (const toVersionId of dependsOn) {
-      await prisma.creativeDependency.create({
-        data: {
-          id: randomUUID(),
-          fromVersionId: version.id,
-          toVersionId,
-          dependencyType: "hard",
+    return prisma.$transaction(async (tx) => {
+      const existing = await tx.creativeArtifact.findUnique({
+        where: {
+          projectType_projectId_stableKey: {
+            projectType: CREATIVE_PROJECT_TYPE_DRAMA,
+            projectId: input.projectId,
+            stableKey: input.stableKey,
+          },
         },
       });
-    }
-
-    await prisma.creativeArtifact.update({
-      where: { id: artifact.id },
-      data: {
-        status: input.status ?? "candidate",
-        title: input.title ?? artifact.title,
-        updatedAt: new Date(),
-      },
+      const artifact = existing ?? await tx.creativeArtifact.create({
+        data: {
+          id: randomUUID(),
+          projectType: CREATIVE_PROJECT_TYPE_DRAMA,
+          projectId: input.projectId,
+          artifactType: input.artifactType,
+          stableKey: input.stableKey,
+          scopeType: input.scopeType ?? null,
+          scopeId: input.scopeId ?? null,
+          title: input.title ?? null,
+          status: "candidate",
+        },
+      });
+      const latest = await tx.creativeArtifactVersion.findFirst({
+        where: { artifactId: artifact.id },
+        orderBy: { version: "desc" },
+      });
+      const contentJson = JSON.stringify(input.content);
+      const version = await tx.creativeArtifactVersion.create({
+        data: {
+          id: randomUUID(),
+          artifactId: artifact.id,
+          version: (latest?.version ?? 0) + 1,
+          status: input.status ?? "candidate",
+          source: input.source ?? "ai",
+          contentJson,
+          contentText: input.contentText ?? null,
+          contentHash: stableHash(contentJson),
+          schemaVersion: "v1",
+          promptAssetKey: input.promptAssetKey ?? null,
+          promptVersion: input.promptVersion ?? null,
+          modelRoute: input.modelRoute ?? null,
+          sourceStepRunId: input.sourceStepRunId ?? null,
+        },
+      });
+      if (latest && latest.status !== "superseded" && latest.status !== "rejected") {
+        await tx.creativeArtifactVersion.update({
+          where: { id: latest.id },
+          data: { status: "superseded" },
+        });
+      }
+      for (const toVersionId of input.dependsOnVersionIds ?? []) {
+        await tx.creativeDependency.create({
+          data: {
+            id: randomUUID(),
+            fromVersionId: version.id,
+            toVersionId,
+            dependencyType: "hard",
+          },
+        });
+      }
+      await tx.creativeArtifact.update({
+        where: { id: artifact.id },
+        data: {
+          status: input.status ?? "candidate",
+          title: input.title ?? artifact.title,
+          updatedAt: new Date(),
+        },
+      });
+      return { artifact, version };
     });
-
-    return { artifact, version };
   }
 
   async recordDecision(input: {
@@ -168,33 +175,33 @@ export class CreativeArtifactService {
    * Returns the exact set of stale downstream version ids.
    */
   async markDependentsStale(upstreamVersionId: string): Promise<string[]> {
-    const edges = await prisma.creativeDependency.findMany({
-      where: { toVersionId: upstreamVersionId },
-      select: { fromVersionId: true },
-    });
-    const downstreamIds = [...new Set(edges.map((e) => e.fromVersionId))];
-    if (downstreamIds.length === 0) return [];
-
-    await prisma.creativeArtifactVersion.updateMany({
-      where: {
-        id: { in: downstreamIds },
-        status: { in: ["candidate", "ready_for_review", "accepted", "locked"] },
-      },
-      data: { status: "stale" },
-    });
-
-    const versions = await prisma.creativeArtifactVersion.findMany({
-      where: { id: { in: downstreamIds } },
-      select: { id: true, artifactId: true, status: true },
-    });
-    const artifactIds = [...new Set(versions.filter((v) => v.status === "stale").map((v) => v.artifactId))];
-    if (artifactIds.length) {
-      await prisma.creativeArtifact.updateMany({
-        where: { id: { in: artifactIds } },
+    return prisma.$transaction(async (tx) => {
+      const edges = await tx.creativeDependency.findMany({
+        where: { toVersionId: upstreamVersionId },
+        select: { fromVersionId: true },
+      });
+      const downstreamIds = [...new Set(edges.map((e) => e.fromVersionId))];
+      if (downstreamIds.length === 0) return [];
+      await tx.creativeArtifactVersion.updateMany({
+        where: {
+          id: { in: downstreamIds },
+          status: { in: ["candidate", "ready_for_review", "accepted", "locked"] },
+        },
         data: { status: "stale" },
       });
-    }
-    return versions.filter((v) => v.status === "stale").map((v) => v.id);
+      const versions = await tx.creativeArtifactVersion.findMany({
+        where: { id: { in: downstreamIds } },
+        select: { id: true, artifactId: true, status: true },
+      });
+      const artifactIds = [...new Set(versions.filter((v) => v.status === "stale").map((v) => v.artifactId))];
+      if (artifactIds.length) {
+        await tx.creativeArtifact.updateMany({
+          where: { id: { in: artifactIds } },
+          data: { status: "stale" },
+        });
+      }
+      return versions.filter((v) => v.status === "stale").map((v) => v.id);
+    });
   }
 
   async acceptVersion(input: {
@@ -204,41 +211,45 @@ export class CreativeArtifactService {
     lock?: boolean;
     rationale?: string | null;
   }) {
-    const version = await prisma.creativeArtifactVersion.findUnique({
-      where: { id: input.versionId },
-      include: { artifact: true },
+    return prisma.$transaction(async (tx) => {
+      const version = await tx.creativeArtifactVersion.findUnique({
+        where: { id: input.versionId },
+        include: { artifact: true },
+      });
+      if (!version || version.artifact.projectId !== input.projectId) {
+        throw new Error(`Artifact version not found: ${input.versionId}`);
+      }
+      if (version.status === "stale") {
+        throw new Error("Cannot accept a stale artifact version; regenerate first.");
+      }
+      const status: CreativeArtifactStatus = input.lock ? "locked" : "accepted";
+      await tx.creativeArtifactVersion.update({
+        where: { id: version.id },
+        data: { status },
+      });
+      await tx.creativeArtifact.update({
+        where: { id: version.artifactId },
+        data: {
+          status,
+          lockedByUser: Boolean(input.lock),
+          currentAcceptedVersionId: version.id,
+        },
+      });
+      const decision = await tx.creativeWorkflowDecision.create({
+        data: {
+          id: randomUUID(),
+          taskId: input.taskId ?? null,
+          projectType: CREATIVE_PROJECT_TYPE_DRAMA,
+          projectId: input.projectId,
+          decisionType: input.lock ? "lock" : "accept",
+          artifactId: version.artifactId,
+          artifactVersionId: version.id,
+          actor: "user",
+          rationale: input.rationale ?? null,
+        },
+      });
+      return { version, decision };
     });
-    if (!version || version.artifact.projectId !== input.projectId) {
-      throw new Error(`Artifact version not found: ${input.versionId}`);
-    }
-    if (version.status === "stale") {
-      throw new Error("Cannot accept a stale artifact version; regenerate first.");
-    }
-
-    const status: CreativeArtifactStatus = input.lock ? "locked" : "accepted";
-    await prisma.creativeArtifactVersion.update({
-      where: { id: version.id },
-      data: { status },
-    });
-    await prisma.creativeArtifact.update({
-      where: { id: version.artifactId },
-      data: {
-        status,
-        lockedByUser: Boolean(input.lock),
-        currentAcceptedVersionId: version.id,
-      },
-    });
-
-    const decision = await this.recordDecision({
-      projectId: input.projectId,
-      taskId: input.taskId,
-      decisionType: input.lock ? "lock" : "accept",
-      artifactId: version.artifactId,
-      artifactVersionId: version.id,
-      rationale: input.rationale ?? null,
-    });
-
-    return { version, decision };
   }
 
   async rejectVersion(input: {
@@ -247,26 +258,33 @@ export class CreativeArtifactService {
     versionId: string;
     rationale?: string | null;
   }) {
-    const version = await prisma.creativeArtifactVersion.findUnique({
-      where: { id: input.versionId },
-      include: { artifact: true },
+    return prisma.$transaction(async (tx) => {
+      const version = await tx.creativeArtifactVersion.findUnique({
+        where: { id: input.versionId },
+        include: { artifact: true },
+      });
+      if (!version || version.artifact.projectId !== input.projectId) {
+        throw new Error(`Artifact version not found: ${input.versionId}`);
+      }
+      await tx.creativeArtifactVersion.update({
+        where: { id: version.id },
+        data: { status: "rejected" },
+      });
+      const decision = await tx.creativeWorkflowDecision.create({
+        data: {
+          id: randomUUID(),
+          taskId: input.taskId ?? null,
+          projectType: CREATIVE_PROJECT_TYPE_DRAMA,
+          projectId: input.projectId,
+          decisionType: "reject",
+          artifactId: version.artifactId,
+          artifactVersionId: version.id,
+          actor: "user",
+          rationale: input.rationale ?? null,
+        },
+      });
+      return { version, decision };
     });
-    if (!version || version.artifact.projectId !== input.projectId) {
-      throw new Error(`Artifact version not found: ${input.versionId}`);
-    }
-    await prisma.creativeArtifactVersion.update({
-      where: { id: version.id },
-      data: { status: "rejected" },
-    });
-    const decision = await this.recordDecision({
-      projectId: input.projectId,
-      taskId: input.taskId,
-      decisionType: "reject",
-      artifactId: version.artifactId,
-      artifactVersionId: version.id,
-      rationale: input.rationale ?? null,
-    });
-    return { version, decision };
   }
 
   async getAcceptedVersion(projectId: string, stableKey: string) {

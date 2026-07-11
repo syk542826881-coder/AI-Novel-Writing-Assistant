@@ -69,6 +69,7 @@ test("task recovery routes expose overview, recovery candidates, and resume acti
     failedCount: 3,
     cancelledCount: 1,
     waitingApprovalCount: 4,
+    pausedCount: 0,
     recoveryCandidateCount: 2,
   });
   recoveryTaskService.listRecoveryCandidates = async () => ({

@@ -74,7 +74,11 @@ export class CreativeGraphProjectionService {
     const characters = (content.characters as Array<Record<string, unknown>>) ?? [];
     const relationships = (content.relationships as Array<Record<string, unknown>>) ?? [];
 
-    const dbRels = await prisma.dramaRelationship.findMany({ where: { projectId } });
+    const dbRels = graphVersion
+      ? await prisma.dramaRelationship.findMany({
+        where: { projectId, sourceArtifactVersionId: graphVersion.id },
+      })
+      : [];
     const nodes: GraphNodeDto[] = characters.map((c) => ({
       id: `character:${String(c.key)}`,
       label: String(c.name ?? c.key),
@@ -264,7 +268,11 @@ export class CreativeGraphProjectionService {
     const map = mapVersion ? creativeArtifactService.getContent(mapVersion) : {};
     const episodes = (map.episodes as Array<Record<string, unknown>>) ?? [];
     const promises = (map.promises as Array<Record<string, unknown>>) ?? [];
-    const dbPromises = await prisma.dramaPromise.findMany({ where: { projectId } });
+    const dbPromises = mapVersion
+      ? await prisma.dramaPromise.findMany({
+        where: { projectId, sourceArtifactVersionId: mapVersion.id },
+      })
+      : [];
 
     const nodes: GraphNodeDto[] = [];
     const edges: GraphEdgeDto[] = [];
