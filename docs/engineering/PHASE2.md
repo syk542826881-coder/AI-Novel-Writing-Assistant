@@ -1,6 +1,6 @@
 # Phase 2 Creative Cockpit — V1 完整体验
 
-> 状态：隔离候选（未纳入主线）  
+> 状态：已采纳至 `beta`（`67435f76`）；未晋升 `main`
 > 基线：`c2192d36723d99ea53d206e0ba5ec84fd22ab8be`  
 > 产品裁定：驾驶舱主流程 + 三张专用关系图；复杂无限画布保留 V1.1
 
@@ -48,6 +48,14 @@ server/.../orchestration/resolveConfirmationGate.ts  # gate DTO for cockpit
 - 自由无限画布编辑（便签、框选、任意节点改事实）
 - Phase 3 质量环 / 多模型编排
 - commit / push / merge / 主 worktree 写入
+
+## Phase 2.2 Entry Ruling
+
+用户已在 2026-07-11 明确裁定：Phase 2.1 的 beta 验收和运行时模拟通过后，**允许进入 Phase 2.2**。
+
+Phase 2.2 的目标是把短剧创作纵向切片从当前的 deterministic provider 接入受 Prompt Registry 治理的真实模型路由；它不是成片、镜头、视频、配音或其他生产链路扩展。
+
+进入 Phase 2.2 不等于直接调用云端模型：任何外部模型上传、凭证写入、真实数据库写入、正式剧本或事实层升级，仍分别受现有确认门约束。开始实现前应先完成范围任务卡、Provider/Prompt contract 与临时数据库测试策略的审计。
 
 ## Verification Focus
 
