@@ -43,9 +43,12 @@ test("restoring archived knowledge document queues a rebuild and marks indexing 
         latestIndexStatus: "queued",
       },
     });
-    assert.deepEqual(enqueueCalls, [
-      ["rebuild", "knowledge_document", "knowledge-doc-1"],
-    ]);
+    assert.equal(enqueueCalls.length, 1);
+    assert.equal(enqueueCalls[0][0], "rebuild");
+    assert.equal(enqueueCalls[0][1], "knowledge_document");
+    assert.equal(enqueueCalls[0][2], "knowledge-doc-1");
+    // Production always passes an options bag (payload may be undefined).
+    assert.equal(typeof enqueueCalls[0][3], "object");
   } finally {
     prisma.knowledgeDocument.findUnique = originalFindUnique;
     prisma.knowledgeDocument.update = originalUpdate;

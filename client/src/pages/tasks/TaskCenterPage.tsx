@@ -529,6 +529,21 @@ export default function TaskCenterPage() {
                       {selectedTask.resumeAction ?? (isActiveAutoDirectorTask ? "查看进度" : "继续")}
                     </Button>
                   ) : null}
+                  {selectedTask.kind === "creative_workflow" && selectedTask.status === "paused" ? (
+                    <Button
+                      size="sm"
+                      onClick={() =>
+                        retryMutation.mutate({
+                          kind: selectedTask.kind,
+                          id: selectedTask.id,
+                          resume: true,
+                        })
+                      }
+                      disabled={retryMutation.isPending}
+                    >
+                      {selectedTask.resumeAction ?? "继续创作"}
+                    </Button>
+                  ) : null}
                   {(selectedTask.status === "failed" || selectedTask.status === "cancelled") && !isAutoDirectorTask ? (
                     <>
                       <Button
@@ -552,7 +567,8 @@ export default function TaskCenterPage() {
                     || (selectedTask.kind !== "novel_workflow"
                       && (selectedTask.status === "queued"
                         || selectedTask.status === "running"
-                        || selectedTask.status === "waiting_approval"))
+                        || selectedTask.status === "waiting_approval"
+                        || selectedTask.status === "paused"))
                   ) ? (
                     <Button
                       size="sm"

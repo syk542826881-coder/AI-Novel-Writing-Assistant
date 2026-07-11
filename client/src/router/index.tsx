@@ -14,6 +14,7 @@ const NovelEdit = lazy(() => import("@/pages/novels/NovelEdit"));
 const NovelChapterEdit = lazy(() => import("@/pages/novels/NovelChapterEdit"));
 const DramaWorkspacePage = lazy(() => import("@/pages/drama/DramaWorkspacePage"));
 const DramaProjectPage = lazy(() => import("@/pages/drama/DramaProjectPage"));
+const CreativeCockpitPage = lazy(() => import("@/pages/creativeCockpit/CreativeCockpitPage"));
 const ComicWorkspacePage = lazy(() => import("@/pages/comic/ComicWorkspacePage"));
 const ComicProjectPage = lazy(() => import("@/pages/comic/ComicProjectPage"));
 const CreativeHubPage = lazy(() => import("@/pages/creativeHub/CreativeHubPage"));
@@ -35,6 +36,16 @@ const WorldWorkspace = lazy(() => import("@/pages/worlds/WorldWorkspace"));
 const WritingFormulaPage = lazy(() => import("@/pages/writingFormula/WritingFormulaPage"));
 const CharacterLibrary = lazy(() => import("@/pages/characters/CharacterLibrary"));
 
+const dramaRoutes: RouteObject[] = featureFlags.dramaV1Enabled
+  ? [
+      { path: "drama", element: <DramaWorkspacePage /> },
+      { path: "drama/projects/:id", element: <DramaProjectPage /> },
+    ]
+  : [
+      { path: "drama", element: <Navigate to="/" replace /> },
+      { path: "drama/projects/:id", element: <Navigate to="/" replace /> },
+    ];
+
 const routes: RouteObject[] = [
   {
     path: "/",
@@ -48,8 +59,11 @@ const routes: RouteObject[] = [
       { path: "novels/:id/preview", element: <NovelPreview /> },
       { path: "novels/:id/edit", element: <NovelEdit /> },
       { path: "novels/:id/chapters/:chapterId", element: <NovelChapterEdit /> },
-      { path: "drama", element: <DramaWorkspacePage /> },
-      { path: "drama/projects/:id", element: <DramaProjectPage /> },
+      ...dramaRoutes,
+      // Phase 2 creative cockpit: beginner 8-stage experience + read-only graph projections.
+      // Independent of production dramaV1 flag so demo path stays available offline.
+      { path: "creative-cockpit", element: <CreativeCockpitPage /> },
+      { path: "creative-cockpit/demo", element: <CreativeCockpitPage /> },
       { path: "comic", element: <ComicWorkspacePage /> },
       { path: "comic/projects/:id", element: <ComicProjectPage /> },
       { path: "creative-hub", element: <CreativeHubPage /> },

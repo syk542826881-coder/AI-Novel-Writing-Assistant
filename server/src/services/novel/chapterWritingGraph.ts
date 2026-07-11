@@ -67,7 +67,15 @@ export interface ChapterStreamInput {
   options: ChapterGraphGenerateOptions;
 }
 
-const continuationService = new NovelContinuationService();
+// Lazy singleton: constructing at module load re-enters NovelContinuationService
+// while its CJS export is still incomplete (events/application cycle).
+let continuationServiceInstance: NovelContinuationService | null = null;
+function getContinuationService(): NovelContinuationService {
+  if (!continuationServiceInstance) {
+    continuationServiceInstance = new NovelContinuationService();
+  }
+  return continuationServiceInstance;
+}
 
 function countChapterCharacters(content: string): number {
   return content.replace(/\s+/g, "").trim().length;
@@ -128,7 +136,7 @@ export class ChapterWritingGraph {
       });
     }
 
-    const continuationGuard = await continuationService.rewriteIfTooSimilar({
+    const continuationGuard = await getContinuationService().rewriteIfTooSimilar({
       chapterTitle: chapter.title,
       content: openingGuard.content,
       continuationPack,
@@ -259,7 +267,7 @@ export class ChapterWritingGraph {
     } | void>;
   }> {
     const continuationPack = (input.contextPackage?.continuation as ContinuationPack | undefined)
-      ?? await continuationService.buildChapterContextPack(input.novelId);
+      ?? await getContinuationService().buildChapterContextPack(input.novelId);
     const chapterWriteContext = input.contextPackage?.chapterWriteContext;
     if (!input.contextPackage || !chapterWriteContext) {
       throw new Error("Chapter runtime context is required before chapter generation.");

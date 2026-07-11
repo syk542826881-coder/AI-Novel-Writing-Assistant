@@ -29,31 +29,58 @@ function readUsageTokens(usage: LlmTokenUsageSnapshot | null | undefined): numbe
   return Math.max(0, Math.round(usage.totalTokens));
 }
 
+/**
+ * Serialize budget updates per analysisId.
+ *
+ * generateAllCandidates runs profile generation with worker concurrency > 1.
+ * Without a chain, concurrent read-modify-write on usedTokens loses increments
+ * (both workers read 0, both write 2 → final 2 instead of 4).
+ */
+const budgetUpdateChains = new Map<string, Promise<void>>();
+
+function enqueueBudgetUpdate(analysisId: string, work: () => Promise<void>): Promise<void> {
+  const previous = budgetUpdateChains.get(analysisId) ?? Promise.resolve();
+  const next = previous
+    .catch(() => undefined)
+    .then(work)
+    .finally(() => {
+      if (budgetUpdateChains.get(analysisId) === next) {
+        budgetUpdateChains.delete(analysisId);
+      }
+    });
+  budgetUpdateChains.set(analysisId, next);
+  return next;
+}
+
 export class BookAnalysisBudgetGuard {
   constructor(private readonly analysisId: string) {}
 
   async onSectionFinished(usage: LlmTokenUsageSnapshot | null | undefined): Promise<void> {
     const tokenCount = readUsageTokens(usage);
-    // Prisma increment on NULL yields NULL — read first and compute manually as fallback.
-    const current = await prisma.bookAnalysis.findUnique({
-      where: { id: this.analysisId },
-      select: { budgetTokens: true, usedTokens: true },
-    });
-    const updated = tokenCount > 0
-      ? await prisma.bookAnalysis.update({
-          where: { id: this.analysisId },
-          data: { usedTokens: (current?.usedTokens ?? 0) + tokenCount },
-          select: { budgetTokens: true, usedTokens: true },
-        })
-      : current;
-
-    if (!updated?.budgetTokens) {
+    if (tokenCount <= 0) {
       return;
     }
 
-    const usedTokens = updated.usedTokens ?? 0;
-    if (usedTokens > updated.budgetTokens) {
-      throw new BookAnalysisBudgetExceededError(this.analysisId, usedTokens, updated.budgetTokens);
-    }
+    await enqueueBudgetUpdate(this.analysisId, async () => {
+      // Prisma increment on NULL yields NULL — read first and compute manually as fallback.
+      const current = await prisma.bookAnalysis.findUnique({
+        where: { id: this.analysisId },
+        select: { budgetTokens: true, usedTokens: true },
+      });
+      const updated = await prisma.bookAnalysis.update({
+        where: { id: this.analysisId },
+        data: { usedTokens: (current?.usedTokens ?? 0) + tokenCount },
+        select: { budgetTokens: true, usedTokens: true },
+      });
+
+      if (!updated?.budgetTokens) {
+        return;
+      }
+
+      const usedTokens = updated.usedTokens ?? 0;
+      if (usedTokens > updated.budgetTokens) {
+        throw new BookAnalysisBudgetExceededError(this.analysisId, usedTokens, updated.budgetTokens);
+      }
+    });
   }
 }

@@ -17,6 +17,7 @@ import { ImageTaskAdapter } from "./adapters/ImageTaskAdapter";
 import { NovelWorkflowTaskAdapter } from "./adapters/NovelWorkflowTaskAdapter";
 import { PipelineTaskAdapter } from "./adapters/PipelineTaskAdapter";
 import { StyleExtractionTaskAdapter } from "./adapters/StyleExtractionTaskAdapter";
+import { CreativeWorkflowTaskAdapter } from "./adapters/CreativeWorkflowTaskAdapter";
 import { collectWorkflowLinkedPipelineIds } from "./taskCenterVisibility";
 import {
   compareTaskSummary,
@@ -37,6 +38,7 @@ const overviewTaskKinds: TaskKind[] = [
   "agent_run",
   "novel_workflow",
   "style_extraction",
+  "creative_workflow",
 ];
 
 export class TaskCenterService {
@@ -56,6 +58,8 @@ export class TaskCenterService {
 
   private readonly styleExtractionAdapter = new StyleExtractionTaskAdapter();
 
+  private readonly creativeWorkflowAdapter = new CreativeWorkflowTaskAdapter();
+
   async getOverview(): Promise<TaskOverviewSummary> {
     const archivedIdsByKind = await getArchivedTaskIdsByKind(overviewTaskKinds);
     const archivedBookIds = archivedIdsByKind.get("book_analysis") ?? [];
@@ -65,6 +69,7 @@ export class TaskCenterService {
     const archivedAgentIds = archivedIdsByKind.get("agent_run") ?? [];
     const archivedWorkflowIds = archivedIdsByKind.get("novel_workflow") ?? [];
     const archivedStyleExtractionIds = archivedIdsByKind.get("style_extraction") ?? [];
+    const archivedCreativeWorkflowIds = archivedIdsByKind.get("creative_workflow") ?? [];
 
     const [
       bookRows,
@@ -74,11 +79,13 @@ export class TaskCenterService {
       agentRows,
       workflowRows,
       styleExtractionRows,
+      creativeWorkflowRows,
       bookRecoveryCount,
       pipelineRecoveryCount,
       imageRecoveryCount,
       workflowRecoveryCount,
       styleExtractionRecoveryCount,
+      creativeWorkflowRecoveryCount,
     ] = await Promise.all([
       prisma.bookAnalysis.groupBy({
         by: ["status"],
@@ -132,6 +139,13 @@ export class TaskCenterService {
         },
         _count: { _all: true },
       }),
+      prisma.creativeWorkflowTask.groupBy({
+        by: ["status"],
+        where: {
+          ...(archivedCreativeWorkflowIds.length ? { id: { notIn: archivedCreativeWorkflowIds } } : {}),
+        },
+        _count: { _all: true },
+      }),
       prisma.bookAnalysis.count({
         where: {
           status: { in: ["queued", "running"] },
@@ -168,6 +182,13 @@ export class TaskCenterService {
           ...(archivedStyleExtractionIds.length ? { id: { notIn: archivedStyleExtractionIds } } : {}),
         },
       }),
+      prisma.creativeWorkflowTask.count({
+        where: {
+          status: { in: ["queued", "running", "waiting_confirmation", "paused"] },
+          pendingManualRecovery: true,
+          ...(archivedCreativeWorkflowIds.length ? { id: { notIn: archivedCreativeWorkflowIds } } : {}),
+        },
+      }),
     ]);
 
     const overview: TaskOverviewSummary = {
@@ -176,10 +197,11 @@ export class TaskCenterService {
       failedCount: 0,
       cancelledCount: 0,
       waitingApprovalCount: 0,
-      recoveryCandidateCount: bookRecoveryCount + pipelineRecoveryCount + imageRecoveryCount + workflowRecoveryCount + styleExtractionRecoveryCount,
+      pausedCount: 0,
+      recoveryCandidateCount: bookRecoveryCount + pipelineRecoveryCount + imageRecoveryCount + workflowRecoveryCount + styleExtractionRecoveryCount + creativeWorkflowRecoveryCount,
     };
 
-    for (const rows of [bookRows, pipelineRows, knowledgeRows, imageRows, agentRows, workflowRows, styleExtractionRows]) {
+    for (const rows of [bookRows, pipelineRows, knowledgeRows, imageRows, agentRows, workflowRows, styleExtractionRows, creativeWorkflowRows]) {
       for (const row of rows) {
         const count = row._count._all;
         if (row.status === "queued") {
@@ -190,8 +212,10 @@ export class TaskCenterService {
           overview.failedCount += count;
         } else if (row.status === "cancelled") {
           overview.cancelledCount += count;
-        } else if (row.status === "waiting_approval") {
+        } else if (row.status === "waiting_approval" || row.status === "waiting_confirmation") {
           overview.waitingApprovalCount += count;
+        } else if (row.status === "paused") {
+          overview.pausedCount += count;
         }
       }
     }
@@ -204,29 +228,36 @@ export class TaskCenterService {
     const sourceTake = Math.max(60, limit * 4);
     const keyword = normalizeKeyword(filters.keyword);
     const cursorPayload = parseCursor(filters.cursor);
+    // paused is creative_workflow-only; do not pass it into adapters whose DB enums lack paused.
+    const legacyListStatus: Exclude<TaskStatus, "paused"> | undefined =
+      filters.status === "paused" ? undefined : filters.status;
+    const pausedOnly = filters.status === "paused";
 
-    const [bookTasks, novelTasks, knowledgeTasks, imageTasks, agentTasks, workflowTasks, styleExtractionTasks] = await Promise.all([
-      filters.kind && filters.kind !== "book_analysis"
+    const [bookTasks, novelTasks, knowledgeTasks, imageTasks, agentTasks, workflowTasks, styleExtractionTasks, creativeWorkflowTasks] = await Promise.all([
+      pausedOnly || (filters.kind && filters.kind !== "book_analysis")
         ? Promise.resolve<UnifiedTaskSummary[]>([])
-        : this.bookAdapter.list({ status: filters.status, keyword, take: sourceTake }),
-      filters.kind && filters.kind !== "novel_pipeline"
+        : this.bookAdapter.list({ status: legacyListStatus, keyword, take: sourceTake }),
+      pausedOnly || (filters.kind && filters.kind !== "novel_pipeline")
         ? Promise.resolve<UnifiedTaskSummary[]>([])
-        : this.pipelineAdapter.list({ status: filters.status, keyword, take: sourceTake }),
-      filters.kind && filters.kind !== "knowledge_document"
+        : this.pipelineAdapter.list({ status: legacyListStatus, keyword, take: sourceTake }),
+      pausedOnly || (filters.kind && filters.kind !== "knowledge_document")
         ? Promise.resolve<UnifiedTaskSummary[]>([])
-        : this.knowledgeAdapter.list({ status: filters.status, keyword, take: sourceTake }),
-      filters.kind && filters.kind !== "image_generation"
+        : this.knowledgeAdapter.list({ status: legacyListStatus, keyword, take: sourceTake }),
+      pausedOnly || (filters.kind && filters.kind !== "image_generation")
         ? Promise.resolve<UnifiedTaskSummary[]>([])
-        : this.imageAdapter.list({ status: filters.status, keyword, take: sourceTake }),
-      filters.kind && filters.kind !== "agent_run"
+        : this.imageAdapter.list({ status: legacyListStatus, keyword, take: sourceTake }),
+      pausedOnly || (filters.kind && filters.kind !== "agent_run")
         ? Promise.resolve<UnifiedTaskSummary[]>([])
-        : this.agentAdapter.list({ status: filters.status, keyword, take: sourceTake }),
-      filters.kind && filters.kind !== "novel_workflow"
+        : this.agentAdapter.list({ status: legacyListStatus, keyword, take: sourceTake }),
+      pausedOnly || (filters.kind && filters.kind !== "novel_workflow")
         ? Promise.resolve<UnifiedTaskSummary[]>([])
-        : this.workflowAdapter.list({ status: filters.status, keyword, take: sourceTake }),
-      filters.kind && filters.kind !== "style_extraction"
+        : this.workflowAdapter.list({ status: legacyListStatus, keyword, take: sourceTake }),
+      pausedOnly || (filters.kind && filters.kind !== "style_extraction")
         ? Promise.resolve<UnifiedTaskSummary[]>([])
-        : this.styleExtractionAdapter.list({ status: filters.status, keyword, take: sourceTake }),
+        : this.styleExtractionAdapter.list({ status: legacyListStatus, keyword, take: sourceTake }),
+      filters.kind && filters.kind !== "creative_workflow"
+        ? Promise.resolve<UnifiedTaskSummary[]>([])
+        : this.creativeWorkflowAdapter.list({ status: filters.status, keyword, take: sourceTake }),
     ]);
 
     const linkedPipelineIds = filters.kind === "novel_pipeline"
@@ -236,7 +267,7 @@ export class TaskCenterService {
       ? novelTasks
       : novelTasks.filter((task) => !linkedPipelineIds.has(task.id));
 
-    const merged = [...bookTasks, ...visibleNovelTasks, ...knowledgeTasks, ...imageTasks, ...agentTasks, ...workflowTasks, ...styleExtractionTasks]
+    const merged = [...bookTasks, ...visibleNovelTasks, ...knowledgeTasks, ...imageTasks, ...agentTasks, ...workflowTasks, ...styleExtractionTasks, ...creativeWorkflowTasks]
       .sort(compareTaskSummary);
     const filteredByCursor = cursorPayload
       ? merged.filter((item) => isAfterCursor(item, cursorPayload))
@@ -268,6 +299,9 @@ export class TaskCenterService {
     }
     if (kind === "style_extraction") {
       return this.styleExtractionAdapter.detail(id);
+    }
+    if (kind === "creative_workflow") {
+      return this.creativeWorkflowAdapter.detail(id);
     }
     return this.imageAdapter.detail(id);
   }
@@ -307,6 +341,9 @@ export class TaskCenterService {
     if (kind === "style_extraction") {
       return this.styleExtractionAdapter.retry(id);
     }
+    if (kind === "creative_workflow") {
+      return this.creativeWorkflowAdapter.retry(id);
+    }
     throw new AppError(`Unsupported task kind: ${kind}`, 400);
   }
 
@@ -332,6 +369,9 @@ export class TaskCenterService {
     if (kind === "style_extraction") {
       return this.styleExtractionAdapter.cancel(id);
     }
+    if (kind === "creative_workflow") {
+      return this.creativeWorkflowAdapter.cancel(id);
+    }
     throw new AppError(`Unsupported task kind: ${kind}`, 400);
   }
 
@@ -356,6 +396,9 @@ export class TaskCenterService {
     }
     if (kind === "style_extraction") {
       return this.styleExtractionAdapter.archive(id);
+    }
+    if (kind === "creative_workflow") {
+      return this.creativeWorkflowAdapter.archive(id);
     }
     throw new AppError(`Unsupported task kind: ${kind}`, 400);
   }

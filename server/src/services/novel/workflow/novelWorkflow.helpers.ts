@@ -40,7 +40,8 @@ export interface SyncWorkflowStageInput {
   chapterId?: string | null;
   volumeId?: string | null;
   progress?: number;
-  status?: TaskStatus;
+  /** NovelWorkflowTaskStatus has no paused; creative paused is Task Center only. */
+  status?: Exclude<TaskStatus, "paused">;
 }
 
 export interface ChapterBatchCheckpointRow {

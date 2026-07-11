@@ -1,4 +1,14 @@
-﻿# AI 小说创作工作台 / AI Novel Production Engine
+# 短剧剧作引擎
+
+> **工程状态：Phase 0 开发基线（非生产）**
+> 本仓库是 [AI Novel Writing Assistant](https://github.com/ExplosiveCoderflome/AI-Novel-Writing-Assistant) 的受控二次开发基线（上游 commit `7785b0569bb0e95244238245b75ce3c79a8e028a`）。
+> 产品显示名：**短剧剧作引擎**。包名与 monorepo 路径保持上游兼容（`@ai-novel/*`），不做全仓机械改名。
+> 工程入口与阶段边界见 [docs/engineering/PHASE0.md](./docs/engineering/PHASE0.md)；上游边界见 [docs/engineering/UPSTREAM.md](./docs/engineering/UPSTREAM.md)。
+> Phase 0 验收：`pnpm run verify:phase0`（本地聚合门）+ `pnpm run audit:prod`（生产 critical/high=0）
+
+---
+
+# AI 小说创作工作台 / AI Novel Production Engine
 一个面向长篇小说创作的 AI Native 开源项目。
 
 当前开发主线：
@@ -152,6 +162,16 @@
 - 手动修改后可以在同一导演任务中“保存并确认”，系统会沿用已确认内容，从下一个未完成步骤继续，不会重新接管或覆盖已有正文。
 - 规划资产会记录用户确认状态和受影响的下游范围，已有正文保持锁定，减少手动模式与自动导演切换时的重复生成。
 
+### 2026-07-11（短剧创作流程可恢复推进）
+
+短剧创作可以从一句想法开始，逐步确认故事方向、人物关系、分集结构与单集剧本；每一步都会保留版本与确认记录，暂停后也能继续推进。
+
+- 创作任务会清晰显示等待确认、已暂停和可恢复状态，方便回到当前步骤继续创作。
+- 人物关系、故事世界和全剧结构提供一致的数据视图，帮助查看关系、伏笔与分集推进。
+- 导出的 Markdown 剧本与 JSON 项目包来自同一已接受版本，减少内容不一致。
+- 新增八阶段短剧创作驾驶舱：系统会根据当前进度给出唯一下一步，并在暂停或失败后说明如何继续。
+- 人物关系、故事世界和全剧结构可在专用视图中筛选、聚焦和按集数查看。
+
 > 查看完整更新历史：[docs/releases/release-notes.md](./docs/releases/release-notes.md)
 
 ## 功能预览
@@ -302,10 +322,10 @@
 
 ### 环境要求
 
-- Node.js `^20.19.0 || ^22.12.0 || >=24.0.0`
-  推荐直接使用 `20.19.x LTS`
+- Node.js `>=24.0.0`（Phase 0 契约；见 `.nvmrc` = `24`）
+  推荐直接使用 `24.x` LTS；不再以 Node 20/22 作为本 fork 开发基线
 - pnpm `>= 10.6`
-  推荐直接使用仓库声明的 `pnpm@10.6.0`
+  推荐直接使用仓库声明的 `pnpm@10.6.0`（Corepack：`corepack enable && corepack prepare pnpm@10.6.0 --activate`）
 - 至少一组可用的 LLM API Key
   也可以先把项目跑起来，再在页面里配置
 - 如果你要完整体验知识库 / RAG，再额外准备可用的 Qdrant

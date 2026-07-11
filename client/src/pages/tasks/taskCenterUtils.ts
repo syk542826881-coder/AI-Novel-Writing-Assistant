@@ -7,7 +7,7 @@ import type {
   NovelWorkflowResumeTarget,
 } from "@ai-novel/shared/types/novelWorkflow";
 
-export const ACTIVE_STATUSES = new Set<TaskStatus>(["queued", "running", "waiting_approval"]);
+export const ACTIVE_STATUSES = new Set<TaskStatus>(["queued", "running", "waiting_approval", "paused"]);
 export const ANOMALY_STATUSES = new Set<TaskStatus>(["failed", "cancelled"]);
 export const ARCHIVABLE_STATUSES = new Set<TaskStatus>(["succeeded", "failed", "cancelled"]);
 
@@ -54,6 +54,9 @@ export function formatKind(kind: TaskKind): string {
   }
   if (kind === "style_extraction") {
     return "写法提取";
+  }
+  if (kind === "creative_workflow") {
+    return "短剧创作";
   }
   if (kind === "agent_run") {
     return "Agent 运行";
@@ -131,6 +134,9 @@ export function formatStatus(status: TaskStatus): string {
   if (status === "waiting_approval") {
     return "等待审批";
   }
+  if (status === "paused") {
+    return "已暂停";
+  }
   if (status === "succeeded") {
     return "已完成";
   }
@@ -145,6 +151,9 @@ export function toStatusVariant(status: TaskStatus): "default" | "outline" | "se
     return "default";
   }
   if (status === "waiting_approval") {
+    return "secondary";
+  }
+  if (status === "paused") {
     return "secondary";
   }
   if (status === "queued") {

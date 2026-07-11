@@ -29,4 +29,5 @@ export * from "./types/autoDirectorValidation";
 export * from "./types/novelWorkflow";
 export * from "./types/volumePlanning";
 export * from "./types/canonicalState";
+export * from "./types/creativeCockpit";
 export * from "./utils/bookAnalysisTimeline";

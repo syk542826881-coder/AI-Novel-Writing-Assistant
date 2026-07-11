@@ -410,7 +410,8 @@ export class NovelWorkflowTaskAdapter {
   };
 
   async list(input: {
-    status?: TaskStatus;
+    /** Novel-workflow DB enum has no paused; TaskCenter must not pass creative-only paused here. */
+    status?: Exclude<TaskStatus, "paused">;
     keyword?: string;
     take: number;
   }): Promise<UnifiedTaskSummary[]> {

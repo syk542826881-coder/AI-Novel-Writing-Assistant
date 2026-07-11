@@ -2,13 +2,16 @@
   "name": "ai-novel-writing-assistant-v2",
   "private": true,
   "license": "AGPL-3.0-only",
+  "description": "短剧剧作引擎 — fork baseline of AI Novel Writing Assistant for short-drama creative workflow development (Phase 0, non-production)",
   "packageManager": "pnpm@10.6.0",
   "engines": {
-    "node": "^20.19.0 || ^22.12.0 || >=24.0.0",
+    "node": ">=24.0.0",
     "pnpm": ">=10.6.0"
   },
   "scripts": {
+    "check:toolchain": "node scripts/check-toolchain.cjs",
     "check:deps": "node scripts/check-deps.cjs",
+    "preinstall": "node scripts/check-toolchain.cjs --node-only",
     "dev": "node scripts/check-deps.cjs && node scripts/run-with-log.cjs --name dev -- pnpm dev:raw",
     "dev:raw": "concurrently \"pnpm dev:shared\" \"pnpm dev:server\" \"pnpm dev:client\"",
     "dev:log": "node scripts/check-deps.cjs && node scripts/run-with-log.cjs --name dev -- pnpm dev:raw",
@@ -52,7 +55,13 @@
     "test": "pnpm --filter @ai-novel/server test",
     "test:client": "pnpm --filter @ai-novel/client test",
     "test:all": "pnpm --filter @ai-novel/server test:all && pnpm --filter @ai-novel/client test",
-    "lint": "pnpm --filter @ai-novel/shared lint && pnpm --filter @ai-novel/server lint && pnpm --filter @ai-novel/client lint"
+    "lint": "pnpm --filter @ai-novel/shared lint && pnpm --filter @ai-novel/server lint && pnpm --filter @ai-novel/client lint",
+    "smoke:server": "node scripts/smoke/server-blank-sqlite.cjs",
+    "smoke:drama-flag": "node scripts/smoke/drama-flag-smoke.cjs",
+    "smoke:client-drama": "node scripts/smoke/client-drama-route-smoke.cjs",
+    "smoke:desktop": "node scripts/smoke/desktop-build-smoke.cjs",
+    "verify:phase0": "node scripts/verify-phase0.cjs",
+    "audit:prod": "pnpm audit --prod --audit-level high"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

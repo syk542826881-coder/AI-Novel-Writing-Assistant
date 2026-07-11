@@ -77,17 +77,20 @@ export function classifyChapterQualityLoopRisk(
   }
   const rootCauseCode = qualityLoop.rootCauseCode;
   const recommendedAction = qualityLoop.recommendedAction;
+  // Global stop only for explicit replan. Local quality debt terminalAction
+  // defer_and_continue must remain non-blocking even when recommendedAction is
+  // manual_gate (Agents.md Auto-Director Quality Gate Rules).
   if (
     rootCauseCode === "replan_required"
     || recommendedAction === "replan"
   ) {
     return "blocking";
   }
-  if (recommendedAction === "manual_gate") {
-    return "blocking";
-  }
   if (qualityLoop.terminalAction === "defer_and_continue") {
     return "non_blocking_quality_debt";
+  }
+  if (recommendedAction === "manual_gate") {
+    return "blocking";
   }
   if (hasBlockingObligations(qualityLoop.blockingObligations)) {
     return "blocking";
