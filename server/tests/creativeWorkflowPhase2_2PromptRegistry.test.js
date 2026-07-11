@@ -419,6 +419,8 @@ test("phase2.2 fake prompt-runner provider produces candidates only; accept gate
       }
       return {
         data: fixture,
+        provider: "deepseek",
+        model: "deepseek-chat",
         tokenUsage: { promptTokens: 11, completionTokens: 22, totalTokens: 33 },
         repairUsed: false,
         repairAttempts: 0,
@@ -450,6 +452,10 @@ test("phase2.2 fake prompt-runner provider produces candidates only; accept gate
       assert.ok(candidateVersions.length >= 2);
       assert.ok(candidateVersions.every((v) => v.status === "ready_for_review" || v.status === "candidate"));
       assert.ok(candidateVersions.every((v) => v.status !== "accepted"));
+      assert.ok(
+        candidateVersions.every((v) => v.modelRoute === "deepseek/deepseek-chat"),
+        "route-resolved provider/model must be persisted on every generated candidate",
+      );
 
       assert.equal(await services.prisma.dramaRelationship.count({ where: { projectId } }), 0);
       assert.equal(await services.prisma.dramaStateEntry.count({ where: { projectId } }), 0);

@@ -43,6 +43,7 @@ R3 解决架构阈值：`registry.ts` 超过 700 行后，按 family 拆分 load
    - extract_state_delta ← EpisodeScript + CreativeFeedback
 9. 驾驶舱保持 8 阶段；`extract_state_delta` 归入「剧本定稿」，不新增用户阶段。
 10. 外部模块不得深链 `registry/dramaPromptAssetLoaders.ts`；只经 `registry.ts` 解析资产。
+11. `StructuredInvokeResult` 必须携带本次最终执行的 provider/model。Prompt Runner 的结果、质量遥测和 artifact `modelRoute` 优先使用该值；显式 options 只可作为无实际调用元数据时的兼容回退。结构化备用模型被启用时，必须记录备用模型而不是原始主路由。
 
 ## Failure Modes
 
@@ -56,6 +57,7 @@ R3 解决架构阈值：`registry.ts` 超过 700 行后，按 family 拆分 load
 - Prompt 只吃 idea 忽略上游制品 → 禁止（R1）。
 - 在 facade 外再暴露第二套 registry API 或 generic utils loader → 禁止（R3）。
 - 拆 family 时丢失 drama key 或改变 lazy loader/duplicate 检测 → 禁止（R3）。
+- 任务路由实际调用成功，但候选写成 `unknown/unknown` 或仍记录 fallback 前的主模型 → 禁止。
 
 ## Related Modules
 

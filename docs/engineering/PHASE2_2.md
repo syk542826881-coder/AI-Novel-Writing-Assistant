@@ -1,8 +1,8 @@
 # Phase 2.2：真实模型路由与 Prompt Registry
 
-> 状态：隔离 worktree 候选实现（含 Codex audit R1 修正）
+> 状态：`beta` 已集成；DeepSeek 真实验收后的模型溯源修复候选
 > 交接：`docs/engineering/PHASE2_2_HANDOFF.md`
-> 任务：GT-20260711-016 / GATE-20260711-010 + R1 audit correction
+> 任务：GT-20260711-016、GT-20260711-017
 
 ## Background
 
@@ -28,6 +28,14 @@ Codex audit R1 发现两处 P0：
 7. **上游上下文装配**：`assembleCreativePromptContext` 在 provider 调用前读取 `resolveUpstreamVersionIds` 对应版本，组装受控 `upstreamContext`（artifactType/stableKey/version/status/content）传入 PromptAsset；各 prompt 明确消费 context。
 8. **驾驶舱仍为 8 阶段**：`extract_state_delta` 归入「剧本定稿」阶段 stepKeys，不新增用户认知阶段。
 9. **本地确定性步骤**：`export.build` + `episode.commit_state` 纯本地，不走 LLM。
+10. **记录实际模型**：结构化调用结果必须回传最终实际使用的 provider/model；Prompt Runner、遥测与 artifact `modelRoute` 不得只读取调用前的显式 options。任务路由自动选择或结构化 fallback 后，候选必须记录最终执行模型。
+
+## DeepSeek Live Acceptance
+
+- `deepseek-chat` 普通与 `json_object` 结构化连接通过，11 类任务路由全部健康。
+- 9 个 `drama.creative.*@v1` PromptAsset 使用纯合成短剧输入完成真实链式生成，9/9 schema 一次通过、0 repair。
+- 真实验收发现自动任务路由未回传 provider/model，导致 artifact `modelRoute=unknown/unknown`；本修复将最终执行目标从 structured invoke 逐层传回 Prompt Runner 与候选版本。
+- 合成 workflow task、artifact、version 落库均为 0；真实项目资料、正式事实和生产数据库未参与测试。
 
 ## Module Boundary
 
@@ -53,7 +61,7 @@ shared/types/creativeCockpit.ts             # script stage includes extract_stat
 
 ## Out of Scope
 
-- 真实云端模型连通性验收 / 凭证写入
+- 真实项目资料上传、凭证明文读取或复制
 - 真实产品 DB / migration 扩展
 - Phase 3 质量环、多模型编排、镜头/视频/配音
-- commit / push / merge
+- `main` 晋升、生产部署与公开发布

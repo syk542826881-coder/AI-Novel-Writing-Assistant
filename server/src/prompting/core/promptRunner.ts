@@ -536,6 +536,8 @@ async function resolveStructuredOutput<I, O, R = O>(input: {
   output: O;
   invocation: PromptInvocationMeta;
   postValidateFailureRecovered: boolean;
+  provider?: LLMProvider;
+  model?: string;
 }> {
   const asset = input.asset as PromptAsset<unknown, unknown, unknown>;
   let currentMessages = input.baseMessages;
@@ -565,6 +567,8 @@ async function resolveStructuredOutput<I, O, R = O>(input: {
           input.options,
         ),
         postValidateFailureRecovered: false,
+        provider: currentResult.provider ?? input.options?.provider,
+        model: currentResult.model ?? input.options?.model,
       };
     } catch (error) {
       if (semanticRetryAttempts >= maxSemanticRetryAttempts) {
@@ -611,6 +615,8 @@ async function resolveStructuredOutput<I, O, R = O>(input: {
               input.options,
             ),
             postValidateFailureRecovered: true,
+            provider: currentResult.provider ?? input.options?.provider,
+            model: currentResult.model ?? input.options?.model,
           };
         }
         throw markPromptQualityFailure(error, "post_validate_failed");
@@ -759,8 +765,8 @@ export async function runStructuredPrompt<I, O, R = O>(input: {
       entrypoint: input.options?.entrypoint,
       promptId: input.asset.id,
       promptVersion: input.asset.version,
-      provider: input.options?.provider,
-      model: input.options?.model,
+      provider: result.provider ?? input.options?.provider,
+      model: result.model ?? input.options?.model,
       renderedPromptChars,
     });
     const resolved = await resolveStructuredOutput({
@@ -785,16 +791,16 @@ export async function runStructuredPrompt<I, O, R = O>(input: {
       entrypoint: input.options?.entrypoint,
       promptId: input.asset.id,
       promptVersion: input.asset.version,
-      provider: input.options?.provider,
-      model: input.options?.model,
+      provider: resolved.provider,
+      model: resolved.model,
       renderedPromptChars,
     });
     return buildPromptRunResult({
       asset: input.asset as PromptAsset<unknown, unknown, unknown>,
       output: resolved.output,
       context: prepared.context,
-      provider: input.options?.provider,
-      model: input.options?.model,
+      provider: resolved.provider,
+      model: resolved.model,
       latencyMs: Date.now() - startedAt,
       invocation: resolved.invocation,
       renderedPromptChars,

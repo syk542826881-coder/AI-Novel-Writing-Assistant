@@ -307,6 +307,8 @@ test("invokeStructuredLlmDetailed degrades to prompt JSON before using fallback 
     });
 
     assert.deepEqual(result.data, { value: "primary-prompt-json" });
+    assert.equal(result.provider, "openai");
+    assert.equal(result.model, "gpt-4o-mini");
     assert.equal(result.diagnostics.fallbackUsed, false);
     assert.deepEqual(calls, [
       { provider: "openai", strategy: "json_schema" },
@@ -396,6 +398,8 @@ test("invokeStructuredLlmDetailed switches to the configured fallback model afte
     });
 
     assert.deepEqual(result.data, { value: "fallback-ok" });
+    assert.equal(result.provider, "deepseek");
+    assert.equal(result.model, "deepseek-chat");
     assert.equal(result.diagnostics.fallbackUsed, true);
     assert.deepEqual(calls, [
       { provider: "openai", strategy: "json_schema" },
