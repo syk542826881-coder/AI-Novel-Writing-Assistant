@@ -8,12 +8,22 @@ interface NextActionPanelProps {
   nextAction: CockpitNextAction;
   recovery: CockpitRecoveryInfo;
   onPrimaryAction?: () => void;
+  primaryDisabled?: boolean;
+  primaryBusy?: boolean;
+  secondaryLabel?: string;
+  onSecondaryAction?: () => void;
+  secondaryDisabled?: boolean;
 }
 
 export default function NextActionPanel({
   nextAction,
   recovery,
   onPrimaryAction,
+  primaryDisabled = false,
+  primaryBusy = false,
+  secondaryLabel,
+  onSecondaryAction,
+  secondaryDisabled = false,
 }: NextActionPanelProps) {
   return (
     <div className="grid gap-3 lg:grid-cols-2">
@@ -31,10 +41,26 @@ export default function NextActionPanel({
         </CardHeader>
         <CardContent className="space-y-3">
           <p className="text-sm text-muted-foreground">{nextAction.description}</p>
-          <Button type="button" onClick={onPrimaryAction}>
-            <PlayCircle className="mr-2 h-4 w-4" />
-            {nextAction.primaryCta}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              onClick={onPrimaryAction}
+              disabled={primaryDisabled || primaryBusy}
+            >
+              <PlayCircle className="mr-2 h-4 w-4" />
+              {primaryBusy ? "处理中…" : nextAction.primaryCta}
+            </Button>
+            {secondaryLabel && onSecondaryAction ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={onSecondaryAction}
+                disabled={secondaryDisabled || primaryBusy}
+              >
+                {secondaryLabel}
+              </Button>
+            ) : null}
+          </div>
         </CardContent>
       </Card>
 

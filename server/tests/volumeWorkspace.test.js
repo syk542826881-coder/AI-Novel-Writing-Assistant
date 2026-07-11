@@ -115,7 +115,7 @@ test("volume workspace v2 roundtrip keeps strategy, beat sheet and rebalance ass
       volumeSortOrder: 1,
       status: "generated",
       beats: [{
-        key: "opening_hook",
+        key: "open_hook",
         label: "开卷抓手",
         summary: "主角第一次被压制。",
         chapterSpanHint: "1-2章",
@@ -138,7 +138,7 @@ test("volume workspace v2 roundtrip keeps strategy, beat sheet and rebalance ass
   assert.equal(reparsed.workspaceVersion, "v2");
   assert.equal(reparsed.strategyPlan?.recommendedVolumeCount, 3);
   assert.equal(reparsed.critiqueReport?.overallRisk, "medium");
-  assert.equal(reparsed.beatSheets[0]?.beats[0]?.key, "opening_hook");
+  assert.equal(reparsed.beatSheets[0]?.beats[0]?.key, "open_hook");
   assert.equal(reparsed.rebalanceDecisions[0]?.direction, "push_back");
 });
 
@@ -190,7 +190,7 @@ test("mergeStrategyPlan clears stale skeleton volumes after strategy regeneratio
       volumeSortOrder: 1,
       status: "generated",
       beats: [{
-        key: "opening_hook",
+        key: "open_hook",
         label: "开卷抓手",
         summary: "旧节奏。",
         chapterSpanHint: "1-2章",
@@ -305,7 +305,7 @@ test("mergeVolumeWorkspaceInput can clear outline assets for restart takeover", 
       volumeSortOrder: 1,
       status: "generated",
       beats: [{
-        key: "opening_hook",
+        key: "open_hook",
         label: "开卷抓手",
         summary: "主角第一次被压制。",
         chapterSpanHint: "1-2章",
@@ -355,7 +355,7 @@ test("buildVolumeWorkspaceDocument filters beat sheets and rebalance results tha
       volumeSortOrder: 9,
       status: "generated",
       beats: [{
-        key: "opening_hook",
+        key: "open_hook",
         label: "开卷抓手",
         summary: "不存在的卷",
         chapterSpanHint: "1-2章",
@@ -403,7 +403,7 @@ test("mergeVolumeWorkspaceInput clears beat sheets and rebalance advice after sk
       volumeSortOrder: 1,
       status: "generated",
       beats: [{
-        key: "opening_hook",
+        key: "open_hook",
         label: "开卷抓手",
         summary: "主角第一次被压制。",
         chapterSpanHint: "1-2章",
@@ -459,7 +459,7 @@ test("mergeVolumeWorkspaceInput keeps beat sheets but clears rebalance advice af
       volumeSortOrder: 1,
       status: "generated",
       beats: [{
-        key: "opening_hook",
+        key: "open_hook",
         label: "开卷抓手",
         summary: "主角第一次被压制。",
         chapterSpanHint: "1-2章",

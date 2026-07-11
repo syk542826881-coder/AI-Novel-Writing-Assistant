@@ -17,3 +17,5 @@ export {
 export { executeCommitStateStep } from "./commitStateStep";
 export { confirmStep, rejectCurrent, stableKeyForConfirm } from "./confirmStep";
 export { executeGenerationStep } from "./executeGenerationStep";
+export { resolveConfirmationGate } from "./resolveConfirmationGate";
+export type { ConfirmationGateDto } from "./resolveConfirmationGate";

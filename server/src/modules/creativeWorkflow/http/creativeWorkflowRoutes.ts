@@ -5,6 +5,7 @@ import { creativeWorkflowOrchestrator } from "../application/CreativeWorkflowOrc
 import { creativeRuntimeService } from "../application/CreativeRuntimeService";
 import { creativeArtifactService } from "../application/CreativeArtifactService";
 import { creativeGraphProjectionService } from "../application/graph/CreativeGraphProjectionService";
+import { resolveConfirmationGate } from "../application/orchestration/resolveConfirmationGate";
 import { GRAPH_VIEW_TYPES } from "../domain/types";
 
 const router = Router();
@@ -19,6 +20,15 @@ const graphViewParams = z.object({
   projectId: z.string().trim().min(1),
   viewType: z.enum(["character_relationship", "storyworld", "series_structure"]),
 });
+
+async function withGate(task: NonNullable<Awaited<ReturnType<typeof creativeRuntimeService.getTask>>>) {
+  const gate = await resolveConfirmationGate({
+    projectId: task.projectId,
+    status: task.status,
+    currentItemKey: task.currentItemKey,
+  });
+  return { ...task, gate };
+}
 
 router.post(
   "/projects/:projectId/workflows/vertical-slice",
@@ -39,7 +49,8 @@ router.post(
         idea: body.idea,
       });
       const runResult = await creativeWorkflowOrchestrator.runUntilGateOrDone(result.task.id);
-      res.status(201).json({ success: true, data: runResult });
+      const task = runResult.task ? await withGate(runResult.task) : null;
+      res.status(201).json({ success: true, data: { ...runResult, task } });
     } catch (error) {
       next(error);
     }
@@ -56,7 +67,7 @@ router.get(
         res.status(404).json({ success: false, error: { message: "Task not found" } });
         return;
       }
-      res.json({ success: true, data: task });
+      res.json({ success: true, data: await withGate(task) });
     } catch (error) {
       next(error);
     }
@@ -69,7 +80,8 @@ router.post(
   async (req, res, next) => {
     try {
       const result = await creativeWorkflowOrchestrator.resume(param(req.params.taskId));
-      res.json({ success: true, data: result });
+      const task = result.task ? await withGate(result.task) : null;
+      res.json({ success: true, data: { ...result, task } });
     } catch (error) {
       next(error);
     }
@@ -82,7 +94,8 @@ router.post(
   async (req, res, next) => {
     try {
       const task = await creativeRuntimeService.pauseTask(param(req.params.taskId));
-      res.json({ success: true, data: task });
+      const full = await creativeRuntimeService.getTask(task.id);
+      res.json({ success: true, data: full ? await withGate(full) : task });
     } catch (error) {
       next(error);
     }
@@ -117,7 +130,8 @@ router.post(
         lock: body.lock,
       });
       const continued = await creativeWorkflowOrchestrator.runUntilGateOrDone(taskId);
-      res.json({ success: true, data: { confirmed, continued } });
+      const task = continued.task ? await withGate(continued.task) : null;
+      res.json({ success: true, data: { confirmed, continued: { ...continued, task } } });
     } catch (error) {
       next(error);
     }
