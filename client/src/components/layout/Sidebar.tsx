@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleHelp,
+  Clapperboard,
   Database,
   Globe2,
   House,
@@ -59,6 +60,7 @@ const navGroups: NavGroup[] = [
         icon: MonitorPlay,
         disabled: !featureFlags.dramaV1Enabled,
       },
+      { to: "/creative-cockpit", label: "短剧驾驶舱", icon: Clapperboard },
       { to: "/comic", label: "漫画工作台", icon: SquareStack },
       { to: "/creative-hub", label: "创作中枢", icon: LayoutDashboard },
       { to: "/book-analysis", label: "拆书", icon: ScanSearch },
@@ -148,6 +150,21 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
           title="漫画工作台仍在 Beta 阶段"
         >
           Beta
+        </Badge>
+      );
+    }
+
+    if (to === "/creative-cockpit") {
+      if (collapsed) {
+        return null;
+      }
+      return (
+        <Badge
+          variant="outline"
+          className="ml-auto h-5 border-sky-300 bg-sky-50 px-1.5 text-[10px] font-medium text-sky-700"
+          title="短剧创作驾驶舱演示入口"
+        >
+          演示
         </Badge>
       );
     }

@@ -14,6 +14,7 @@ const NovelEdit = lazy(() => import("@/pages/novels/NovelEdit"));
 const NovelChapterEdit = lazy(() => import("@/pages/novels/NovelChapterEdit"));
 const DramaWorkspacePage = lazy(() => import("@/pages/drama/DramaWorkspacePage"));
 const DramaProjectPage = lazy(() => import("@/pages/drama/DramaProjectPage"));
+const CreativeCockpitPage = lazy(() => import("@/pages/creativeCockpit/CreativeCockpitPage"));
 const ComicWorkspacePage = lazy(() => import("@/pages/comic/ComicWorkspacePage"));
 const ComicProjectPage = lazy(() => import("@/pages/comic/ComicProjectPage"));
 const CreativeHubPage = lazy(() => import("@/pages/creativeHub/CreativeHubPage"));
@@ -59,6 +60,10 @@ const routes: RouteObject[] = [
       { path: "novels/:id/edit", element: <NovelEdit /> },
       { path: "novels/:id/chapters/:chapterId", element: <NovelChapterEdit /> },
       ...dramaRoutes,
+      // Phase 2 creative cockpit: beginner 8-stage experience + read-only graph projections.
+      // Independent of production dramaV1 flag so demo path stays available offline.
+      { path: "creative-cockpit", element: <CreativeCockpitPage /> },
+      { path: "creative-cockpit/demo", element: <CreativeCockpitPage /> },
       { path: "comic", element: <ComicWorkspacePage /> },
       { path: "comic/projects/:id", element: <ComicProjectPage /> },
       { path: "creative-hub", element: <CreativeHubPage /> },
