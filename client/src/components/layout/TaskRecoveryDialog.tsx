@@ -22,7 +22,20 @@ function formatTaskKind(kind: RecoverableTaskSummary["kind"]): string {
   if (kind === "style_extraction") {
     return "写法提取";
   }
+  if (kind === "creative_workflow") {
+    return "短剧创作";
+  }
   return "图片任务";
+}
+
+function formatRecoveryStatus(status: RecoverableTaskSummary["status"]): string {
+  if (status === "running") {
+    return "运行中断";
+  }
+  if (status === "paused") {
+    return "已暂停";
+  }
+  return "排队中断";
 }
 
 export default function TaskRecoveryDialog() {
@@ -62,7 +75,7 @@ export default function TaskRecoveryDialog() {
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant="outline">{formatTaskKind(item.kind)}</Badge>
                       <Badge variant={item.status === "running" ? "default" : "secondary"}>
-                        {item.status === "running" ? "运行中断" : "排队中断"}
+                        {formatRecoveryStatus(item.status)}
                       </Badge>
                     </div>
                     <div className="text-base font-semibold">{item.title}</div>

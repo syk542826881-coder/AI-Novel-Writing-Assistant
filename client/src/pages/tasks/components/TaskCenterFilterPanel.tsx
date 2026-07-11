@@ -47,6 +47,7 @@ export default function TaskCenterFilterPanel({
           <option value="knowledge_document">知识库索引</option>
           <option value="image_generation">图片生成</option>
           <option value="style_extraction">写法提取</option>
+          <option value="creative_workflow">短剧创作</option>
           <option value="agent_run">Agent 运行</option>
         </SelectControl>
         <SelectControl
@@ -58,6 +59,7 @@ export default function TaskCenterFilterPanel({
           <option value="queued">排队中</option>
           <option value="running">运行中</option>
           <option value="waiting_approval">等待审批</option>
+          <option value="paused">已暂停</option>
           <option value="failed">失败</option>
           <option value="cancelled">已取消</option>
           <option value="succeeded">已完成</option>

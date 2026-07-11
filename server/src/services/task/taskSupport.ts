@@ -59,7 +59,16 @@ export function buildTaskRecoveryHint(kind: TaskKind, status: TaskStatus): strin
     if (kind === "style_extraction") {
       return "建议检查参考文本是否完整、模型是否可用，以及当前保留策略是否适合自动保存后再重试。";
     }
+    if (kind === "creative_workflow") {
+      return "建议从最近创作检查点恢复，确认当前阶段成果版本是否完整，再继续纵向切片。";
+    }
     return "建议检查提示词、模型配置和目标资源状态后再重试。";
+  }
+  if (status === "paused") {
+    if (kind === "creative_workflow") {
+      return "当前短剧创作已暂停，可从任务中心继续，系统会从最近检查点恢复。";
+    }
+    return "当前任务已暂停，可从任务中心继续执行。";
   }
   if (status === "waiting_approval") {
     if (kind === "novel_workflow") {

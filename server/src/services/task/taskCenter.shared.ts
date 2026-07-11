@@ -5,7 +5,7 @@ import type {
 } from "@ai-novel/shared/types/task";
 
 export interface ListTasksFilters {
-  kind?: "book_analysis" | "novel_pipeline" | "knowledge_document" | "image_generation" | "agent_run" | "novel_workflow" | "style_extraction";
+  kind?: "book_analysis" | "novel_pipeline" | "knowledge_document" | "image_generation" | "agent_run" | "novel_workflow" | "style_extraction" | "creative_workflow";
   status?: TaskStatus;
   keyword?: string;
   limit?: number;
@@ -21,10 +21,11 @@ export interface CursorPayload {
 export const STATUS_RANK: Record<TaskStatus, number> = {
   running: 0,
   waiting_approval: 1,
-  queued: 2,
-  failed: 3,
-  cancelled: 4,
-  succeeded: 5,
+  paused: 2,
+  queued: 3,
+  failed: 4,
+  cancelled: 5,
+  succeeded: 6,
 };
 
 export const BOOK_ANALYSIS_STEPS = [
@@ -168,7 +169,7 @@ export function buildSteps(
     let stepStatus: UnifiedTaskStep["status"] = "idle";
     if (status === "queued") {
       stepStatus = index === 0 ? "running" : "idle";
-    } else if (status === "running" || status === "waiting_approval") {
+    } else if (status === "running" || status === "waiting_approval" || status === "paused") {
       if (index < stageIndex) {
         stepStatus = "succeeded";
       } else if (index === stageIndex) {
@@ -203,7 +204,7 @@ export function buildSteps(
 export function toLegacyTaskStatus(
   status: TaskStatus | undefined,
 ): "queued" | "running" | "succeeded" | "failed" | "cancelled" | undefined {
-  if (!status || status === "waiting_approval") {
+  if (!status || status === "waiting_approval" || status === "paused") {
     return undefined;
   }
   return status;

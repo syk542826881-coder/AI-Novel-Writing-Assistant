@@ -11,9 +11,17 @@ export type TaskKind =
   | "image_generation"
   | "agent_run"
   | "novel_workflow"
-  | "style_extraction";
+  | "style_extraction"
+  | "creative_workflow";
 
-export type TaskStatus = "queued" | "running" | "waiting_approval" | "succeeded" | "failed" | "cancelled";
+export type TaskStatus =
+  | "queued"
+  | "running"
+  | "waiting_approval"
+  | "paused"
+  | "succeeded"
+  | "failed"
+  | "cancelled";
 
 export interface TaskTokenUsageSummary {
   promptTokens: number;
@@ -91,15 +99,17 @@ export interface TaskOverviewSummary {
   failedCount: number;
   cancelledCount: number;
   waitingApprovalCount: number;
+  /** Explicit paused workflows (e.g. creative_workflow). Not counted as queued. */
+  pausedCount: number;
   recoveryCandidateCount: number;
 }
 
 export interface RecoverableTaskSummary {
   id: string;
-  kind: Extract<TaskKind, "book_analysis" | "novel_pipeline" | "image_generation" | "novel_workflow" | "style_extraction">;
+  kind: Extract<TaskKind, "book_analysis" | "novel_pipeline" | "image_generation" | "novel_workflow" | "style_extraction" | "creative_workflow">;
   title: string;
   ownerLabel: string;
-  status: Extract<TaskStatus, "queued" | "running">;
+  status: Extract<TaskStatus, "queued" | "running" | "paused">;
   currentStage?: string | null;
   currentItemLabel?: string | null;
   resumeAction?: string | null;

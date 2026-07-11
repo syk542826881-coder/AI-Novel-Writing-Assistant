@@ -3614,3 +3614,367 @@ model ComicBatchJob {
   @@index([episodeId, status])
   @@index([type, status])
 }
+
+// ============================================================
+// Creative Workflow (Phase 1) — short-drama cockpit runtime
+// Authoritative app-DB state for creative runs, versioned artifacts,
+// dependencies, decisions, graph view state, and drama continuity tables.
+// Does not replace existing Drama production tables.
+// ============================================================
+
+model CreativeWorkflowTask {
+  id                  String   @id @default(cuid())
+  projectType         String   @default("drama")
+  projectId           String
+  workflowId          String   @default("drama.v1.vertical_slice")
+  title               String
+  status              String   @default("queued")
+  progress            Float    @default(0)
+  currentStage        String?
+  currentItemKey      String?
+  currentItemLabel    String?
+  checkpointType      String?
+  checkpointSummary   String?
+  resumeTargetJson    String?
+  seedPayloadJson     String?
+  pendingManualRecovery Boolean @default(false)
+  heartbeatAt         DateTime?
+  startedAt           DateTime?
+  finishedAt          DateTime?
+  cancelRequestedAt   DateTime?
+  attemptCount        Int      @default(0)
+  maxAttempts         Int      @default(3)
+  lastError           String?
+  promptTokens        Int      @default(0)
+  completionTokens    Int      @default(0)
+  totalTokens         Int      @default(0)
+  llmCallCount        Int      @default(0)
+  lastTokenRecordedAt DateTime?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  runs                CreativeRun[]
+  stepRuns            CreativeStepRun[]
+  checkpoints         CreativeCheckpoint[]
+  events              CreativeEvent[]
+  decisions           CreativeWorkflowDecision[]
+
+  @@index([projectType, projectId, updatedAt])
+  @@index([status, updatedAt])
+  @@index([workflowId, updatedAt])
+}
+
+model CreativeRun {
+  id                String   @id @default(cuid())
+  taskId            String
+  projectType       String   @default("drama")
+  projectId         String
+  runKey            String
+  status            String   @default("queued")
+  policyJson        String?
+  currentStepKey    String?
+  resumeCursorJson  String?
+  startedAt         DateTime?
+  finishedAt        DateTime?
+  lastError         String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  task              CreativeWorkflowTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  stepRuns          CreativeStepRun[]
+  checkpoints       CreativeCheckpoint[]
+  events            CreativeEvent[]
+
+  @@unique([taskId, runKey])
+  @@index([projectType, projectId, updatedAt])
+  @@index([status, updatedAt])
+}
+
+model CreativeStepRun {
+  id                    String   @id @default(cuid())
+  taskId                String
+  runId                 String
+  projectType           String   @default("drama")
+  projectId             String
+  stepKey               String
+  label                 String
+  status                String   @default("queued")
+  idempotencyKey        String   @unique
+  attempt               Int      @default(0)
+  inputJson             String?
+  outputJson            String?
+  readArtifactIdsJson   String?
+  writeArtifactIdsJson  String?
+  promptAssetKey        String?
+  promptVersion         String?
+  modelRoute            String?
+  confirmationStatus    String   @default("not_required")
+  recoveryInfoJson      String?
+  tokenPrompt           Int      @default(0)
+  tokenCompletion       Int      @default(0)
+  tokenTotal            Int      @default(0)
+  durationMs            Int?
+  startedAt             DateTime?
+  finishedAt            DateTime?
+  lastError             String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  task                  CreativeWorkflowTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  run                   CreativeRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  checkpoints           CreativeCheckpoint[]
+  events                CreativeEvent[]
+  producedVersions      CreativeArtifactVersion[]
+
+  @@index([runId, stepKey])
+  @@index([taskId, status, updatedAt])
+  @@index([projectType, projectId, stepKey])
+}
+
+model CreativeCheckpoint {
+  id              String   @id @default(cuid())
+  taskId          String
+  runId           String?
+  stepRunId       String?
+  version         Int
+  stepKey         String
+  stateJson       String
+  summary         String?
+  resumeTargetJson String?
+  createdAt       DateTime @default(now())
+
+  task            CreativeWorkflowTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  run             CreativeRun? @relation(fields: [runId], references: [id], onDelete: SetNull)
+  stepRun         CreativeStepRun? @relation(fields: [stepRunId], references: [id], onDelete: SetNull)
+
+  @@unique([taskId, version])
+  @@index([taskId, createdAt])
+  @@index([runId, createdAt])
+}
+
+model CreativeEvent {
+  id          String   @id @default(cuid())
+  taskId      String
+  runId       String?
+  stepRunId   String?
+  type        String
+  severity    String   @default("info")
+  summary     String
+  metadataJson String?
+  occurredAt  DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  task        CreativeWorkflowTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  run         CreativeRun? @relation(fields: [runId], references: [id], onDelete: SetNull)
+  stepRun     CreativeStepRun? @relation(fields: [stepRunId], references: [id], onDelete: SetNull)
+
+  @@index([taskId, occurredAt])
+  @@index([runId, occurredAt])
+  @@index([type, occurredAt])
+}
+
+model CreativeArtifact {
+  id                       String   @id @default(cuid())
+  projectType              String   @default("drama")
+  projectId                String
+  artifactType             String
+  stableKey                String
+  scopeType                String?
+  scopeId                  String?
+  status                   String   @default("candidate")
+  lockedByUser             Boolean  @default(false)
+  currentAcceptedVersionId String?
+  title                    String?
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+
+  versions                 CreativeArtifactVersion[]
+  decisions                CreativeWorkflowDecision[]
+
+  @@unique([projectType, projectId, stableKey])
+  @@index([projectType, projectId, artifactType])
+  @@index([status, updatedAt])
+}
+
+model CreativeArtifactVersion {
+  id                 String   @id @default(cuid())
+  artifactId         String
+  version            Int
+  status             String   @default("candidate")
+  source             String   @default("ai")
+  contentJson        String
+  contentText        String?
+  contentHash        String
+  schemaVersion      String   @default("v1")
+  promptAssetKey     String?
+  promptVersion      String?
+  modelRoute         String?
+  sourceStepRunId    String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  artifact           CreativeArtifact @relation(fields: [artifactId], references: [id], onDelete: Cascade)
+  sourceStepRun      CreativeStepRun? @relation(fields: [sourceStepRunId], references: [id], onDelete: SetNull)
+  dependencies       CreativeDependency[] @relation("DependencyFrom")
+  dependents         CreativeDependency[] @relation("DependencyTo")
+  decisions          CreativeWorkflowDecision[]
+  relationships      DramaRelationship[]
+  promises           DramaPromise[]
+  stateEntries       DramaStateEntry[]
+  scenes             DramaScene[]
+
+  @@unique([artifactId, version])
+  @@index([status, updatedAt])
+  @@index([contentHash])
+  @@index([sourceStepRunId])
+}
+
+model CreativeDependency {
+  id                       String   @id @default(cuid())
+  fromVersionId            String
+  toVersionId              String
+  dependencyType           String   @default("hard")
+  createdAt                DateTime @default(now())
+
+  fromVersion              CreativeArtifactVersion @relation("DependencyFrom", fields: [fromVersionId], references: [id], onDelete: Cascade)
+  toVersion                CreativeArtifactVersion @relation("DependencyTo", fields: [toVersionId], references: [id], onDelete: Cascade)
+
+  @@unique([fromVersionId, toVersionId])
+  @@index([toVersionId])
+}
+
+model CreativeWorkflowDecision {
+  id                 String   @id @default(cuid())
+  taskId             String?
+  projectType        String   @default("drama")
+  projectId          String
+  decisionType       String
+  artifactId         String?
+  artifactVersionId  String?
+  actor              String   @default("user")
+  rationale          String?
+  payloadJson        String?
+  createdAt          DateTime @default(now())
+
+  task               CreativeWorkflowTask? @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  artifact           CreativeArtifact? @relation(fields: [artifactId], references: [id], onDelete: SetNull)
+  artifactVersion    CreativeArtifactVersion? @relation(fields: [artifactVersionId], references: [id], onDelete: SetNull)
+
+  @@index([projectType, projectId, createdAt])
+  @@index([decisionType, createdAt])
+  @@index([artifactVersionId])
+}
+
+model CreativeViewState {
+  id              String   @id @default(cuid())
+  projectType     String   @default("drama")
+  projectId       String
+  viewType        String
+  layoutJson      String   @default("{}")
+  collapsedGroupsJson String @default("[]")
+  filtersJson     String   @default("{}")
+  focusNodeId     String?
+  episodeSnapshot Int?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([projectType, projectId, viewType])
+  @@index([projectType, projectId])
+}
+
+model DramaRelationship {
+  id                      String   @id @default(cuid())
+  projectId               String
+  fromCharacterKey        String
+  toCharacterKey          String
+  surfaceRelation         String?
+  hiddenRelation          String?
+  powerBalance            Float?
+  trustLevel              Float?
+  knowledgeAsymmetry      String?
+  currentPhase            String?
+  tensionSource           String?
+  secret                  String?
+  validFromEpisode        Int      @default(1)
+  validToEpisode          Int?
+  sourceArtifactVersionId String?
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  sourceArtifactVersion   CreativeArtifactVersion? @relation(fields: [sourceArtifactVersionId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, validFromEpisode])
+  @@index([fromCharacterKey, toCharacterKey])
+  @@index([sourceArtifactVersionId])
+}
+
+model DramaPromise {
+  id                      String   @id @default(cuid())
+  projectId               String
+  promiseKey              String
+  type                    String
+  setupText               String
+  expectedPayoff          String?
+  dueWindowStart          Int?
+  dueWindowEnd            Int?
+  status                  String   @default("planned")
+  setupEpisode            Int?
+  payoffEpisode           Int?
+  sourceArtifactVersionId String?
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  sourceArtifactVersion   CreativeArtifactVersion? @relation(fields: [sourceArtifactVersionId], references: [id], onDelete: SetNull)
+
+  @@unique([projectId, promiseKey])
+  @@index([projectId, status])
+  @@index([sourceArtifactVersionId])
+}
+
+model DramaStateEntry {
+  id                      String   @id @default(cuid())
+  projectId               String
+  category                String
+  subjectType             String
+  subjectId               String
+  key                     String
+  valueJson               String
+  status                  String   @default("proposed")
+  validFromEpisode        Int      @default(1)
+  sourceArtifactVersionId String?
+  decisionId              String?
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  sourceArtifactVersion   CreativeArtifactVersion? @relation(fields: [sourceArtifactVersionId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, status, validFromEpisode])
+  @@index([projectId, category, subjectId])
+  @@index([sourceArtifactVersionId])
+  @@unique([projectId, category, subjectType, subjectId, key, validFromEpisode, status])
+}
+
+model DramaScene {
+  id                      String   @id @default(cuid())
+  projectId               String
+  episodeOrder            Int
+  order                   Int
+  location                String?
+  timeOfDay               String?
+  characterRefsJson       String?
+  objective               String?
+  obstacle                String?
+  visibleAction           String?
+  turn                    String?
+  outState                String?
+  currentDraftArtifactId  String?
+  sourceArtifactVersionId String?
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  sourceArtifactVersion   CreativeArtifactVersion? @relation(fields: [sourceArtifactVersionId], references: [id], onDelete: SetNull)
+
+  @@unique([projectId, episodeOrder, order])
+  @@index([projectId, episodeOrder])
+  @@index([sourceArtifactVersionId])
+}

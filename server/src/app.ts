@@ -25,6 +25,7 @@ import knowledgeRouter from "./routes/knowledge";
 import llmRouter from "./routes/llm";
 import novelRouter from "./modules/novel/http/novel";
 import dramaRouter from "./modules/drama/http/dramaRoutes";
+import creativeWorkflowRouter from "./modules/creativeWorkflow/http/creativeWorkflowRoutes";
 import comicRouter from "./modules/comic/http/comicRoutes";
 import novelDirectorRouter from "./services/novel/director/http/novelDirector";
 import novelExportRouter from "./modules/export/http/novelExport";
@@ -147,6 +148,9 @@ export function createApp() {
   app.use("/api/novels", novelExportRouter);
   // Drama V1 entry gate: default OFF. Existing production router is preserved and only mounted when enabled.
   app.use("/api/drama", featureFlags.dramaV1Enabled ? dramaRouter : createDramaDisabledRouter());
+  // Phase 1 creative workflow (vertical slice). Mounted independently of production drama flag
+  // so offline tests and cockpit runtime can run without enabling production extensions.
+  app.use("/api/creative-workflow", creativeWorkflowRouter);
   app.use("/api/comic", comicRouter);
   app.use("/api/worlds", worldRouter);
   app.use("/api/rag", ragRouter);

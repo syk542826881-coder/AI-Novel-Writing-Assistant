@@ -21,6 +21,7 @@ const TASK_STATUS_VALUES = [
   "queued",
   "running",
   "waiting_approval",
+  "paused",
   "succeeded",
   "failed",
   "cancelled",
