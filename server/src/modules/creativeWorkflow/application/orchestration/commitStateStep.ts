@@ -1,12 +1,19 @@
+/**
+ * Local-only materialization of already accepted/locked StateDelta.
+ * Never calls a generation provider. Fail-closed if script/delta not accepted
+ * or dependency/status is invalid.
+ */
+
 import { randomUUID } from "node:crypto";
 import { prisma } from "../../../../db/prisma";
 import { ARTIFACT_TYPES } from "../../domain/types";
 import { creativeArtifactService } from "../CreativeArtifactService";
 import { creativeRuntimeService } from "../CreativeRuntimeService";
-import { deterministicCreativeProvider } from "../providers/DeterministicCreativeProvider";
 
 /**
- * Commit formal story state only after accepted script + accept decision exist.
+ * Commit formal story state only after accepted script + accepted StateDelta exist.
+ * StateDelta must have been generated as ready_for_review before episode.accept
+ * and accepted together with the script at the confirmation gate.
  */
 export async function executeCommitStateStep(input: {
   taskId: string;
@@ -23,6 +30,14 @@ export async function executeCommitStateStep(input: {
     throw new Error("State commit blocked: episode script not accepted.");
   }
 
+  const stateDelta = await creativeArtifactService.getAcceptedVersion(
+    input.projectId,
+    creativeArtifactService.stableKeyFor(ARTIFACT_TYPES.stateDelta, "1"),
+  );
+  if (!stateDelta || (stateDelta.status !== "accepted" && stateDelta.status !== "locked")) {
+    throw new Error("State commit blocked: StateDelta not accepted (must pass episode.accept first).");
+  }
+
   const acceptDecision = await prisma.creativeWorkflowDecision.findFirst({
     where: {
       projectId: input.projectId,
@@ -35,28 +50,43 @@ export async function executeCommitStateStep(input: {
     throw new Error("State commit blocked: missing accept decision for script version.");
   }
 
-  const generated = deterministicCreativeProvider.generate({
-    stepKey: "episode.commit_state",
-    projectId: input.projectId,
-    idea: input.idea,
-    episodeOrder: 1,
+  const deltaAcceptDecision = await prisma.creativeWorkflowDecision.findFirst({
+    where: {
+      projectId: input.projectId,
+      artifactVersionId: stateDelta.id,
+      decisionType: { in: ["accept", "lock"] },
+    },
+    orderBy: { createdAt: "desc" },
   });
-  const { artifact, version } = await creativeArtifactService.createVersion({
-    projectId: input.projectId,
-    artifactType: ARTIFACT_TYPES.stateDelta,
-    stableKey: creativeArtifactService.stableKeyFor(ARTIFACT_TYPES.stateDelta, "1"),
-    content: generated.content,
-    source: "ai",
-    status: "accepted",
-    sourceStepRunId: input.stepRunId,
-    dependsOnVersionIds: [script.id],
-    promptAssetKey: generated.promptAssetKey,
-    promptVersion: generated.promptVersion,
-    modelRoute: generated.modelRoute,
-    title: "StateDelta",
-  });
+  if (!deltaAcceptDecision) {
+    throw new Error("State commit blocked: missing accept decision for StateDelta version.");
+  }
 
-  const entries = (generated.content.entries as Array<Record<string, unknown>>) ?? [];
+  // Dependency correctness: StateDelta must depend on the accepted script version.
+  const dep = await prisma.creativeDependency.findFirst({
+    where: {
+      fromVersionId: stateDelta.id,
+      toVersionId: script.id,
+    },
+  });
+  if (!dep) {
+    throw new Error(
+      "State commit blocked: accepted StateDelta is not bound to the accepted EpisodeScript (fail-closed).",
+    );
+  }
+
+  const content = creativeArtifactService.getContent(stateDelta);
+  if (String(content.artifactType) !== ARTIFACT_TYPES.stateDelta) {
+    throw new Error(
+      `State commit blocked: expected StateDelta artifact, got ${String(content.artifactType)} (fail-closed).`,
+    );
+  }
+
+  const entries = (content.entries as Array<Record<string, unknown>>) ?? [];
+  if (entries.length === 0) {
+    throw new Error("State commit blocked: accepted StateDelta has no entries (fail-closed).");
+  }
+
   for (const entry of entries) {
     await prisma.dramaStateEntry.create({
       data: {
@@ -75,7 +105,7 @@ export async function executeCommitStateStep(input: {
     });
   }
 
-  const promiseUpdates = (generated.content.promiseUpdates as Array<Record<string, unknown>>) ?? [];
+  const promiseUpdates = (content.promiseUpdates as Array<Record<string, unknown>>) ?? [];
   for (const update of promiseUpdates) {
     await prisma.dramaPromise.updateMany({
       where: {
@@ -94,36 +124,40 @@ export async function executeCommitStateStep(input: {
     projectId: input.projectId,
     taskId: input.taskId,
     decisionType: "state_commit",
-    artifactId: artifact.id,
-    artifactVersionId: version.id,
-    rationale: `committed_from_script:${script.id}`,
+    artifactId: stateDelta.artifactId,
+    artifactVersionId: stateDelta.id,
+    rationale: `materialized_from_accepted_delta:${stateDelta.id}:script:${script.id}`,
     payload: {
       scriptVersionId: script.id,
+      stateDeltaVersionId: stateDelta.id,
       acceptDecisionId: acceptDecision.id,
+      deltaAcceptDecisionId: deltaAcceptDecision.id,
+      mode: "local_materialize",
     },
   });
 
   await creativeRuntimeService.completeStep({
     stepRunId: input.stepRunId,
     output: {
-      stateDeltaVersionId: version.id,
+      stateDeltaVersionId: stateDelta.id,
       scriptVersionId: script.id,
       acceptDecisionId: acceptDecision.id,
+      mode: "local_materialize",
     },
-    writeArtifactIds: [version.id],
-    readArtifactIds: [script.id],
-    tokenPrompt: generated.tokenPrompt,
-    tokenCompletion: generated.tokenCompletion,
-    promptAssetKey: generated.promptAssetKey,
-    promptVersion: generated.promptVersion,
-    modelRoute: generated.modelRoute,
+    writeArtifactIds: [stateDelta.id],
+    readArtifactIds: [script.id, stateDelta.id],
+    tokenPrompt: 0,
+    tokenCompletion: 0,
+    promptAssetKey: stateDelta.promptAssetKey,
+    promptVersion: stateDelta.promptVersion,
+    modelRoute: "local/materialize",
   });
 
   return {
     stepKey: "episode.commit_state",
     status: "succeeded",
     stepRunId: input.stepRunId,
-    versionId: version.id,
-    writeArtifactIds: [version.id],
+    versionId: stateDelta.id,
+    writeArtifactIds: [stateDelta.id],
   };
 }

@@ -8,6 +8,7 @@ import {
   stepMeta,
   type ResumeTarget,
 } from "../domain/types";
+import { getActiveCreativeProviderKind } from "./providers/resolveCreativeGenerationProvider";
 
 function parseJson<T>(raw: string | null | undefined, fallback: T): T {
   if (!raw) return fallback;
@@ -25,6 +26,7 @@ export class CreativeRuntimeService {
     idea: string;
     seed?: Record<string, unknown>;
   }) {
+    const providerKind = getActiveCreativeProviderKind();
     const task = await prisma.creativeWorkflowTask.create({
       data: {
         id: randomUUID(),
@@ -55,7 +57,11 @@ export class CreativeRuntimeService {
         runKey: "main",
         status: "queued",
         currentStepKey: VERTICAL_SLICE_STEPS[0].key,
-        policyJson: JSON.stringify({ mode: "vertical_slice", provider: "deterministic" }),
+        policyJson: JSON.stringify({
+          mode: "vertical_slice",
+          provider: providerKind,
+          aiFirst: providerKind === "prompt_registry",
+        }),
       },
     });
 
@@ -64,7 +70,7 @@ export class CreativeRuntimeService {
       runId: run.id,
       type: "task.created",
       summary: `创建创作任务：${input.title}`,
-      metadata: { projectId: input.projectId },
+      metadata: { projectId: input.projectId, provider: providerKind },
     });
 
     return { task, run };

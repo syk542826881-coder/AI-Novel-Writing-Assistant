@@ -32,7 +32,9 @@ Phase 1 固定了创作运行时与权威投影。Phase 2 先交付只读体验�
 - `shared/types/creativeCockpit.ts`
 - `client/src/pages/creativeCockpit/**`（`liveProjection` / `liveController` / `useLiveCockpit`）
 - `client/src/api/creativeWorkflow.ts`
-- `server/src/modules/creativeWorkflow/**`（Phase 1 权威源；2.1 增加 gate DTO 附带）
+- `server/src/modules/creativeWorkflow/**`（Phase 1 权威源；2.1 增加 gate DTO 附带；2.2 增加 Prompt Registry provider）
 - `server/src/services/task/adapters/CreativeWorkflowTaskAdapter.ts`
 - `docs/engineering/PHASE2.md`
+- `docs/engineering/PHASE2_2.md`
 - `docs/wiki/architecture/creative-workflow-phase1.md`
+- `docs/wiki/architecture/creative-workflow-phase2-2.md`

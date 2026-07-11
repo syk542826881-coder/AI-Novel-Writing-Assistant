@@ -1,33 +1,32 @@
 /**
- * Deterministic fake provider for Phase 1 offline E2E tests.
- * No external model calls.
+ * Deterministic fake provider for offline E2E / CI tests.
+ * Must be selected explicitly via CREATIVE_WORKFLOW_PROVIDER=deterministic|fake|test
+ * or setCreativeGenerationProviderForTests — never as a silent product fallback.
+ *
+ * Fixture copy is the Phase 1 HEAD baseline; only interface/async adaptation and
+ * episode.extract_state_delta (ex-commit_state) step key differ for Phase 2.2.
  */
 
-export interface FakeProviderInput {
-  stepKey: string;
-  projectId: string;
-  idea: string;
-  acceptedStoryTitle?: string | null;
-  episodeOrder?: number;
-}
-
-export interface FakeProviderOutput {
-  content: Record<string, unknown>;
-  contentText?: string;
-  promptAssetKey: string;
-  promptVersion: string;
-  modelRoute: string;
-  tokenPrompt: number;
-  tokenCompletion: number;
-}
+import type {
+  CreativeGenerationInput,
+  CreativeGenerationOutput,
+  CreativeGenerationProvider,
+} from "./types";
 
 function baseTokens(stepKey: string): { prompt: number; completion: number } {
   const n = stepKey.length * 11;
   return { prompt: 40 + n, completion: 60 + n };
 }
 
-export class DeterministicCreativeProvider {
-  generate(input: FakeProviderInput): FakeProviderOutput {
+export class DeterministicCreativeProvider implements CreativeGenerationProvider {
+  readonly kind = "deterministic" as const;
+
+  async generate(input: CreativeGenerationInput): Promise<CreativeGenerationOutput> {
+    return this.generateSync(input);
+  }
+
+  /** Sync helper retained for unit tests that do not need await. */
+  generateSync(input: CreativeGenerationInput): CreativeGenerationOutput {
     const idea = (input.idea || "未命名想法").trim();
     const tokens = baseTokens(input.stepKey);
     const common = {
@@ -396,7 +395,7 @@ export class DeterministicCreativeProvider {
             overall: "ready_for_accept",
           },
         };
-      case "episode.commit_state":
+      case "episode.extract_state_delta":
         return {
           ...common,
           content: {

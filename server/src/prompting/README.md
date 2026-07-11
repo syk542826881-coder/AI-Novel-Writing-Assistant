@@ -6,10 +6,24 @@
 
 - 新增产品级 prompt 必须定义为 `PromptAsset`。
 - 新增产品级 prompt 必须放在 `server/src/prompting/prompts/<family>/` 下。
-- 新增产品级 prompt 必须在 `server/src/prompting/registry.ts` 注册。
+- 新增产品级 prompt 必须经 `server/src/prompting/registry.ts` 注册（对外 facade 不变）。
 - 新增业务能力不得在 service 内直接拼 `systemPrompt/userPrompt` 后调用 `invokeStructuredLlm`。
 - 新增业务能力不得在 service 内直接使用裸 `getLLM()` 发起产品级 prompt 调用。
 - 修改到旧的未纳管 prompt 业务链路时，默认一并迁入 registry，而不是继续在原文件扩写。
+
+## Registry Family Loader Boundary
+
+- **Public API**：业务与测试只从 `registry.ts` 使用
+  `getRegisteredPromptAsset` / `listRegisteredPromptAssets` / `hasRegisteredPromptAsset` / `findRegisteredPromptAssetById`。
+- **Family ownership**：当 `registry.ts` 接近或超过 ~700 行时，按 **prompt family** 把 loader entries
+  抽到 `server/src/prompting/registry/<family>PromptAssetLoaders.ts`，由 facade **import 并展开**。
+- **Drama family（首个拆分）**：
+  - 文件：`registry/dramaPromptAssetLoaders.ts`
+  - 范围：既有 `drama.*` 管线资产 + Phase 2.2 `drama.creative.*` 资产
+  - 常量：`DRAMA_PROMPT_ASSET_KEYS` / `dramaPromptAssetLoaderEntries`
+- **禁止**：不要建 generic `helper` / `utils` / `shared` loader 文件；不要从 service 深链 family 模块；
+  不要改变 key 字符串、lazy `require` loader、重复 key 检测或 public registry API。
+- 后续其他 family 拆分沿用同一边界：family 文件只声明 entries，facade 负责组装与 hydrate。
 
 ## Allowed Exceptions
 
@@ -43,6 +57,7 @@
   - `audit.chapter.full@v2`
   - `world.structure.generate@v1`
   - `style.recommendation@v1`
+  - `drama.creative.episode.draft_script@v1`
 
 ## Runner Usage
 

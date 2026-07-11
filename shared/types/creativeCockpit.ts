@@ -51,14 +51,19 @@ export const CREATIVE_COCKPIT_STAGES = [
     id: "script",
     order: 7,
     label: "剧本定稿",
-    beginnerHint: "阅读剧本与反馈，确认接受后才会写入正式故事状态。",
-    stepKeys: ["episode.draft_script", "episode.feedback", "episode.accept"],
+    beginnerHint: "阅读剧本与反馈，并查看待确认的状态更新；一次确认后才会写入正式故事状态。",
+    stepKeys: [
+      "episode.draft_script",
+      "episode.feedback",
+      "episode.extract_state_delta",
+      "episode.accept",
+    ],
   },
   {
     id: "export",
     order: 8,
     label: "提交并导出",
-    beginnerHint: "提交状态后导出 Markdown/JSON，方便继续改稿或交接。",
+    beginnerHint: "把已确认的状态写入正式记录，并导出 Markdown/JSON，方便继续改稿或交接。",
     stepKeys: ["episode.commit_state", "export.build"],
   },
 ] as const;

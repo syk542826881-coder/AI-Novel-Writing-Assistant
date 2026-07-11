@@ -56,6 +56,8 @@ function setupTempSqliteDatabase(tempDir) {
 async function loadServices(databaseUrl) {
   global.prisma = undefined;
   process.env.DATABASE_URL = databaseUrl;
+  // Phase 2.2: live default is AI/prompt_registry; tests must opt into deterministic.
+  process.env.CREATIVE_WORKFLOW_PROVIDER = "deterministic";
   for (const key of Object.keys(require.cache)) {
     if (key.includes(`${path.sep}server${path.sep}dist${path.sep}`)) {
       delete require.cache[key];

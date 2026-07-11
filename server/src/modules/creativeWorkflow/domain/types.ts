@@ -53,7 +53,11 @@ export const CREATIVE_DECISION_TYPES = [
 ] as const;
 export type CreativeDecisionType = (typeof CREATIVE_DECISION_TYPES)[number];
 
-/** Vertical-slice step keys in execution order. */
+/**
+ * Vertical-slice step keys in execution order.
+ * episode.extract_state_delta is AI candidate generation before the single
+ * user confirmation gate (episode.accept). commit_state is local materialize only.
+ */
 export const VERTICAL_SLICE_STEPS = [
   { key: "intake.normalize", label: "整理项目意图", stage: "intent" },
   { key: "story.generate_candidates", label: "生成故事方向", stage: "story" },
@@ -66,7 +70,8 @@ export const VERTICAL_SLICE_STEPS = [
   { key: "episode.plan_scenes", label: "分场规划", stage: "episode" },
   { key: "episode.draft_script", label: "生成剧本", stage: "episode" },
   { key: "episode.feedback", label: "创作反馈", stage: "episode" },
-  { key: "episode.accept", label: "接受剧本", stage: "episode", requiresConfirmation: true },
+  { key: "episode.extract_state_delta", label: "提炼状态差", stage: "episode" },
+  { key: "episode.accept", label: "接受剧本与状态差", stage: "episode", requiresConfirmation: true },
   { key: "episode.commit_state", label: "提交故事状态", stage: "episode" },
   { key: "export.build", label: "导出 Markdown/JSON", stage: "export" },
 ] as const;

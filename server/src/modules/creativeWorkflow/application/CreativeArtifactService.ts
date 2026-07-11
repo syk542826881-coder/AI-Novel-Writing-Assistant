@@ -211,44 +211,165 @@ export class CreativeArtifactService {
     lock?: boolean;
     rationale?: string | null;
   }) {
+    const results = await this.acceptVersionsAtomically({
+      projectId: input.projectId,
+      taskId: input.taskId,
+      items: [{
+        versionId: input.versionId,
+        lock: input.lock,
+        rationale: input.rationale,
+      }],
+    });
+    return results[0];
+  }
+
+  /**
+   * Atomically accept one or more artifact versions in a single transaction.
+   * Used by episode.accept dual-accept (EpisodeScript + bound StateDelta) so a
+   * mid-gate failure cannot leave partial accepts/decisions.
+   *
+   * Allowed statuses: candidate | ready_for_review | accepted | locked.
+   * Rejected: stale | rejected | failed | superseded (and any other status).
+   * Already accepted/locked items are treated as no-ops (no duplicate decision).
+   */
+  async acceptVersionsAtomically(input: {
+    projectId: string;
+    taskId?: string | null;
+    items: Array<{
+      versionId: string;
+      lock?: boolean;
+      rationale?: string | null;
+    }>;
+  }): Promise<Array<{
+    version: { id: string; status: string; artifactId: string };
+    decision: { id: string } | null;
+    alreadyAccepted: boolean;
+  }>> {
+    if (!input.items.length) {
+      throw new Error("acceptVersionsAtomically requires at least one version (fail-closed).");
+    }
+    const uniqueIds = [...new Set(input.items.map((i) => i.versionId))];
+    if (uniqueIds.length !== input.items.length) {
+      throw new Error("acceptVersionsAtomically received duplicate versionIds (fail-closed).");
+    }
+
     return prisma.$transaction(async (tx) => {
-      const version = await tx.creativeArtifactVersion.findUnique({
-        where: { id: input.versionId },
-        include: { artifact: true },
-      });
-      if (!version || version.artifact.projectId !== input.projectId) {
-        throw new Error(`Artifact version not found: ${input.versionId}`);
+      const loaded = [];
+      for (const item of input.items) {
+        const version = await tx.creativeArtifactVersion.findUnique({
+          where: { id: item.versionId },
+          include: { artifact: true },
+        });
+        if (!version || version.artifact.projectId !== input.projectId) {
+          throw new Error(
+            `acceptVersionsAtomically blocked: version not found in project (${item.versionId}).`,
+          );
+        }
+        const allowed = new Set(["candidate", "ready_for_review", "accepted", "locked"]);
+        if (!allowed.has(version.status)) {
+          throw new Error(
+            `acceptVersionsAtomically blocked: version ${item.versionId} has unusable status "${version.status}" `
+            + "(stale/rejected/failed/superseded not allowed).",
+          );
+        }
+        loaded.push({ item, version });
       }
-      if (version.status === "stale") {
-        throw new Error("Cannot accept a stale artifact version; regenerate first.");
+
+      const results: Array<{
+        version: { id: string; status: string; artifactId: string };
+        decision: { id: string } | null;
+        alreadyAccepted: boolean;
+      }> = [];
+
+      for (const { item, version } of loaded) {
+        if (version.status === "accepted" || version.status === "locked") {
+          // Already formal: keep idempotent (no duplicate accept decision), but always
+          // sync currentAcceptedVersionId — createVersion(..., status:"accepted") does
+          // not set the pointer by itself (story.accept kernel path).
+          const status: CreativeArtifactStatus =
+            item.lock ? "locked" : (version.status as CreativeArtifactStatus);
+          const needsLockUpgrade = Boolean(item.lock) && version.status === "accepted";
+          const needsPointer =
+            version.artifact.currentAcceptedVersionId !== version.id
+            || version.artifact.status !== status
+            || (item.lock && !version.artifact.lockedByUser);
+
+          if (needsLockUpgrade || needsPointer) {
+            if (needsLockUpgrade || version.status !== status) {
+              await tx.creativeArtifactVersion.update({
+                where: { id: version.id },
+                data: { status },
+              });
+            }
+            await tx.creativeArtifact.update({
+              where: { id: version.artifactId },
+              data: {
+                status,
+                lockedByUser: Boolean(item.lock) || version.artifact.lockedByUser,
+                currentAcceptedVersionId: version.id,
+              },
+            });
+          }
+
+          let decision: { id: string } | null = null;
+          if (needsLockUpgrade) {
+            decision = await tx.creativeWorkflowDecision.create({
+              data: {
+                id: randomUUID(),
+                taskId: input.taskId ?? null,
+                projectType: CREATIVE_PROJECT_TYPE_DRAMA,
+                projectId: input.projectId,
+                decisionType: "lock",
+                artifactId: version.artifactId,
+                artifactVersionId: version.id,
+                actor: "user",
+                rationale: item.rationale ?? null,
+              },
+            });
+          }
+
+          results.push({
+            version: { id: version.id, status, artifactId: version.artifactId },
+            decision,
+            alreadyAccepted: true,
+          });
+          continue;
+        }
+
+        const status: CreativeArtifactStatus = item.lock ? "locked" : "accepted";
+        await tx.creativeArtifactVersion.update({
+          where: { id: version.id },
+          data: { status },
+        });
+        await tx.creativeArtifact.update({
+          where: { id: version.artifactId },
+          data: {
+            status,
+            lockedByUser: Boolean(item.lock),
+            currentAcceptedVersionId: version.id,
+          },
+        });
+        const decision = await tx.creativeWorkflowDecision.create({
+          data: {
+            id: randomUUID(),
+            taskId: input.taskId ?? null,
+            projectType: CREATIVE_PROJECT_TYPE_DRAMA,
+            projectId: input.projectId,
+            decisionType: item.lock ? "lock" : "accept",
+            artifactId: version.artifactId,
+            artifactVersionId: version.id,
+            actor: "user",
+            rationale: item.rationale ?? null,
+          },
+        });
+        results.push({
+          version: { id: version.id, status, artifactId: version.artifactId },
+          decision: { id: decision.id },
+          alreadyAccepted: false,
+        });
       }
-      const status: CreativeArtifactStatus = input.lock ? "locked" : "accepted";
-      await tx.creativeArtifactVersion.update({
-        where: { id: version.id },
-        data: { status },
-      });
-      await tx.creativeArtifact.update({
-        where: { id: version.artifactId },
-        data: {
-          status,
-          lockedByUser: Boolean(input.lock),
-          currentAcceptedVersionId: version.id,
-        },
-      });
-      const decision = await tx.creativeWorkflowDecision.create({
-        data: {
-          id: randomUUID(),
-          taskId: input.taskId ?? null,
-          projectType: CREATIVE_PROJECT_TYPE_DRAMA,
-          projectId: input.projectId,
-          decisionType: input.lock ? "lock" : "accept",
-          artifactId: version.artifactId,
-          artifactVersionId: version.id,
-          actor: "user",
-          rationale: input.rationale ?? null,
-        },
-      });
-      return { version, decision };
+
+      return results;
     });
   }
 
