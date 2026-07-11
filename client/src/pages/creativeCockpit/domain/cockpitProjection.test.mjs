@@ -26,6 +26,8 @@ test("maps vertical-slice step keys onto the 8 beginner stages", () => {
   assert.equal(stageIdForStepKey("episode.build_contract"), "contract");
   assert.equal(stageIdForStepKey("episode.plan_scenes"), "scenes");
   assert.equal(stageIdForStepKey("episode.accept"), "script");
+  assert.equal(stageIdForStepKey("episode.extract_state_delta"), "script");
+  assert.equal(stageIdForStepKey("episode.commit_state"), "export");
   assert.equal(stageIdForStepKey("export.build"), "export");
 });
 

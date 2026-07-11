@@ -1,5 +1,6 @@
 import type { PromptAsset } from "./core/promptTypes";
 import { buildPromptAssetKey } from "./core/promptTypes";
+import { dramaPromptAssetLoaderEntries } from "./registry/dramaPromptAssetLoaders";
 
 type UnknownPromptAsset = PromptAsset<unknown, unknown, unknown>;
 type PromptAssetLoader = () => UnknownPromptAsset;
@@ -117,54 +118,8 @@ const promptAssetLoaderEntries: PromptAssetLoaderEntry[] = [
     key: "genre.tree.generate@v1",
     load: () => require("./prompts/genre/genre.prompts").genreTreePrompt as UnknownPromptAsset,
   },
-  {
-    key: "drama.source.original_bundle@v1",
-    load: () => require("./prompts/drama/drama.prompts").dramaOriginalSourcePrompt as UnknownPromptAsset,
-  },
-  {
-    key: "drama.source.text_bundle@v1",
-    load: () => require("./prompts/drama/drama.prompts").dramaTextImportSourcePrompt as UnknownPromptAsset,
-  },
-  {
-    key: "drama.track.recommendation@v1",
-    load: () => require("./prompts/drama/drama.prompts").dramaTrackRecommendationPrompt as UnknownPromptAsset,
-  },
-  {
-    key: "drama.source.supplement@v1",
-    load: () => require("./prompts/drama/drama.prompts").dramaSourceSupplementPrompt as UnknownPromptAsset,
-  },
-  {
-    key: "drama.strategy@v1",
-    load: () => require("./prompts/drama/drama.prompts").dramaStrategyPrompt as UnknownPromptAsset,
-  },
-  {
-    key: "drama.episodeOutline@v1",
-    load: () => require("./prompts/drama/drama.prompts").dramaEpisodeOutlinePrompt as UnknownPromptAsset,
-  },
-  {
-    key: "drama.episode.script@v1",
-    load: () => require("./prompts/drama/drama.prompts").dramaScriptPrompt as UnknownPromptAsset,
-  },
-  {
-    key: "drama.episode.quality@v1",
-    load: () => require("./prompts/drama/drama.prompts").dramaQualityPrompt as UnknownPromptAsset,
-  },
-  {
-    key: "drama.episode.compliance@v1",
-    load: () => require("./prompts/drama/drama.prompts").dramaCompliancePrompt as UnknownPromptAsset,
-  },
-  {
-    key: "drama.episode.repair@v1",
-    load: () => require("./prompts/drama/drama.prompts").dramaRepairPrompt as UnknownPromptAsset,
-  },
-  {
-    key: "drama.storyboard@v1",
-    load: () => require("./prompts/drama/drama.prompts").dramaStoryboardPrompt as UnknownPromptAsset,
-  },
-  {
-    key: "drama.video.prompt@v1",
-    load: () => require("./prompts/drama/drama.prompts").dramaVideoPromptPrompt as UnknownPromptAsset,
-  },
+  // Drama family (pipeline + creative) — ownership: registry/dramaPromptAssetLoaders.ts
+  ...dramaPromptAssetLoaderEntries,
   {
     key: "comic.episodeOutline@v1",
     load: () => require("./prompts/comic/comic.prompts").comicEpisodeOutlinePrompt as UnknownPromptAsset,

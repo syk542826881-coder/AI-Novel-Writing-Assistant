@@ -1,8 +1,8 @@
 import { prisma } from "../../../../db/prisma";
-import { ARTIFACT_TYPES } from "../../domain/types";
 import { creativeArtifactService } from "../CreativeArtifactService";
 import { creativeRuntimeService } from "../CreativeRuntimeService";
-import { deterministicCreativeProvider } from "../providers/DeterministicCreativeProvider";
+import { assembleCreativePromptContext } from "../providers/assembleCreativePromptContext";
+import { getCreativeGenerationProvider } from "../providers/resolveCreativeGenerationProvider";
 import { executeCommitStateStep } from "./commitStateStep";
 import { executeExportBuildStep } from "./exportPackage";
 import { parseJson } from "./parseJson";
@@ -10,6 +10,9 @@ import { resolveUpstreamVersionIds } from "./resolveUpstreamVersions";
 
 /**
  * Execute a non-confirmation generation step (or export/commit special steps).
+ * Live default uses Prompt Registry provider; deterministic only when explicitly configured.
+ * Failures fail-closed with recoverable task/step semantics (no fake success content).
+ * episode.commit_state is local materialize only (no provider).
  */
 export async function executeGenerationStep(input: {
   taskId: string;
@@ -42,6 +45,7 @@ export async function executeGenerationStep(input: {
   }
 
   try {
+    // Pure local post-processing — never route through LLM providers.
     if (input.stepKey === "export.build") {
       return await executeExportBuildStep({ ...input, stepRunId: stepRun.id, idea });
     }
@@ -49,18 +53,37 @@ export async function executeGenerationStep(input: {
       return await executeCommitStateStep({ ...input, stepRunId: stepRun.id, idea });
     }
 
-    const generated = deterministicCreativeProvider.generate({
-      stepKey: input.stepKey,
+    const dependsOn = await resolveUpstreamVersionIds(input.projectId, input.stepKey);
+    const promptContext = await assembleCreativePromptContext({
       projectId: input.projectId,
+      stepKey: input.stepKey,
       idea,
       episodeOrder: 1,
     });
 
-    const dependsOn = await resolveUpstreamVersionIds(input.projectId, input.stepKey);
+    const provider = getCreativeGenerationProvider();
+    const generated = await provider.generate({
+      stepKey: input.stepKey,
+      projectId: input.projectId,
+      idea,
+      episodeOrder: 1,
+      taskId: input.taskId,
+      acceptedStoryTitle: promptContext.acceptedStoryTitle,
+      promptContext,
+    });
+
     const artifactType = String(generated.content.artifactType ?? "Unknown");
+    const needsEpisodeScope = [
+      "EpisodeContract",
+      "ScenePlan",
+      "EpisodeScript",
+      "CreativeFeedback",
+      "StateDelta",
+      "ExportPackage",
+    ].includes(artifactType) || input.stepKey.startsWith("episode.");
     const stableKey = creativeArtifactService.stableKeyFor(
       artifactType,
-      input.stepKey.includes("episode") ? "1" : undefined,
+      needsEpisodeScope ? "1" : undefined,
     );
 
     const { artifact, version } = await creativeArtifactService.createVersion({
@@ -85,6 +108,8 @@ export async function executeGenerationStep(input: {
         artifactId: artifact.id,
         versionId: version.id,
         artifactType,
+        providerKind: provider.kind,
+        upstreamVersionIds: dependsOn,
       },
       writeArtifactIds: [version.id],
       readArtifactIds: dependsOn,

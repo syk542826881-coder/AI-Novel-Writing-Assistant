@@ -8,7 +8,13 @@ const SOURCE_ROOT = path.join(SERVER_ROOT, "src");
 const PROMPT_ROOT = path.join(SOURCE_ROOT, "prompting", "prompts");
 const {
   listRegisteredPromptAssets,
+  getRegisteredPromptAsset,
+  hasRegisteredPromptAsset,
 } = require("../dist/prompting/registry.js");
+const {
+  DRAMA_PROMPT_ASSET_KEYS,
+  dramaPromptAssetLoaderEntries,
+} = require("../dist/prompting/registry/dramaPromptAssetLoaders.js");
 
 const GOVERNED_DIRECTORIES = [
   path.join(SOURCE_ROOT, "services"),
@@ -208,4 +214,43 @@ test("prompt editable slots cannot override post validation governance fields", 
       .map((slot) => `${asset.id}@${asset.version}:${slot.key}`));
 
   assert.deepEqual(offenders, []);
+});
+
+test("drama family loader keys stay complete and resolve through registry facade", () => {
+  assert.equal(DRAMA_PROMPT_ASSET_KEYS.length, 21, "expected 12 pipeline + 9 creative drama keys");
+  assert.equal(
+    dramaPromptAssetLoaderEntries.length,
+    DRAMA_PROMPT_ASSET_KEYS.length,
+    "loader entries must match declared drama key list",
+  );
+  assert.deepEqual(
+    dramaPromptAssetLoaderEntries.map((entry) => entry.key),
+    [...DRAMA_PROMPT_ASSET_KEYS],
+    "loader entry order/keys must match DRAMA_PROMPT_ASSET_KEYS",
+  );
+
+  const missing = [];
+  for (const key of DRAMA_PROMPT_ASSET_KEYS) {
+    const [id, version] = key.split("@");
+    if (!hasRegisteredPromptAsset(id, version)) {
+      missing.push(key);
+      continue;
+    }
+    const asset = getRegisteredPromptAsset(id, version);
+    if (!asset || `${asset.id}@${asset.version}` !== key) {
+      missing.push(key);
+    }
+  }
+  assert.deepEqual(missing, [], "all drama family keys must resolve via registry.ts facade");
+
+  const registeredDrama = listRegisteredPromptAssets()
+    .map((asset) => `${asset.id}@${asset.version}`)
+    .filter((key) => key.startsWith("drama."));
+  for (const key of DRAMA_PROMPT_ASSET_KEYS) {
+    assert.ok(registeredDrama.includes(key), `listRegisteredPromptAssets missing ${key}`);
+  }
+  assert.ok(
+    registeredDrama.length >= DRAMA_PROMPT_ASSET_KEYS.length,
+    "registered drama key count must not drop below family list",
+  );
 });

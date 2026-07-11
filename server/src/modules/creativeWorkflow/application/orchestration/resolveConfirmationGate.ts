@@ -74,6 +74,55 @@ export async function resolveConfirmationGate(input: {
     };
   }
 
+  if (input.currentItemKey === "episode.accept") {
+    const scriptKey = creativeArtifactService.stableKeyFor(ARTIFACT_TYPES.episodeScript, "1");
+    const deltaKey = creativeArtifactService.stableKeyFor(ARTIFACT_TYPES.stateDelta, "1");
+    const scriptArtifact = await prisma.creativeArtifact.findUnique({
+      where: {
+        projectType_projectId_stableKey: {
+          projectType: "drama",
+          projectId: input.projectId,
+          stableKey: scriptKey,
+        },
+      },
+      include: { versions: { orderBy: { version: "desc" }, take: 1 } },
+    });
+    const deltaArtifact = await prisma.creativeArtifact.findUnique({
+      where: {
+        projectType_projectId_stableKey: {
+          projectType: "drama",
+          projectId: input.projectId,
+          stableKey: deltaKey,
+        },
+      },
+      include: { versions: { orderBy: { version: "desc" }, take: 1 } },
+    });
+    const scriptLatest = scriptArtifact?.versions[0] ?? null;
+    const deltaLatest = deltaArtifact?.versions[0] ?? null;
+    const candidates: ConfirmationGateDto["candidates"] = [];
+    if (scriptLatest) {
+      candidates.push({
+        id: scriptLatest.id,
+        title: scriptArtifact?.title ?? "EpisodeScript",
+        summary: `script version:${scriptLatest.version} status:${scriptLatest.status}`,
+      });
+    }
+    if (deltaLatest) {
+      candidates.push({
+        id: deltaLatest.id,
+        title: "StateDelta",
+        summary: `state_delta version:${deltaLatest.version} status:${deltaLatest.status}`,
+      });
+    }
+    return {
+      stepKey: input.currentItemKey,
+      versionId: scriptLatest?.id ?? null,
+      artifactType: ARTIFACT_TYPES.episodeScript,
+      candidates,
+      confirmationRequired: true,
+    };
+  }
+
   const stableKey = stableKeyForConfirm(input.currentItemKey);
   const artifact = await prisma.creativeArtifact.findUnique({
     where: {

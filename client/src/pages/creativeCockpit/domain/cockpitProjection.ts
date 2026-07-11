@@ -95,7 +95,7 @@ export function buildNextAction(input: {
     return {
       kind: "confirm",
       title: `确认「${stageLabel}」`,
-      description: "系统已经准备好候选结果。请先确认或驳回，确认后才会进入下一步。",
+      description: "候选结果已就绪。请先确认或驳回；确认后才会进入下一步。",
       primaryCta: "去确认",
       stageId,
       stepKey: input.currentStepKey,

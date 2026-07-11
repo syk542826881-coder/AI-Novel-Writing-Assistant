@@ -57,6 +57,11 @@ Phase 2.2 的目标是把短剧创作纵向切片从当前的 deterministic prov
 
 进入 Phase 2.2 不等于直接调用云端模型：任何外部模型上传、凭证写入、真实数据库写入、正式剧本或事实层升级，仍分别受现有确认门约束。开始实现前应先完成范围任务卡、Provider/Prompt contract 与临时数据库测试策略的审计。
 
+### Phase 2.2 Implementation Status (isolated candidate)
+
+隔离 worktree 已实现 AI-first Prompt Registry provider、显式 deterministic 测试适配器，以及 R1 修正：`episode.extract_state_delta` 候选 + `episode.accept` 双接受 + `episode.commit_state` 本地物化 + 上游 prompt context 装配。详见 `docs/engineering/PHASE2_2.md` 与 `docs/wiki/architecture/creative-workflow-phase2-2.md`。仍未晋升 main，真实云端连通性不在本阶段验收。
+
+
 ## Verification Focus
 
 - Live 启动/加载任务与真实状态
