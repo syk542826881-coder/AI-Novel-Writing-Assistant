@@ -55,7 +55,7 @@ test("mobile primary nav keeps core beginner actions visible", () => {
     [
       ["home", "/", "首页"],
       ["novels", "/novels", "小说"],
-      ["creation", "/creative-hub", "创作"],
+      ["creation", "/creative-cockpit", "短剧"],
       ["tasks", "/tasks", "任务"],
       ["more", "", "更多"],
     ],
@@ -68,7 +68,6 @@ test("mobile more menu contains the supported visible secondary pages", () => {
   assert.deepEqual(
     morePaths,
     [
-      "/help",
       "/creative-cockpit",
       "/book-analysis",
       "/auto-director/follow-ups",

@@ -38,6 +38,8 @@
 - RAG 质量改动必须有固定评测集做前后对比。评测至少覆盖角色事实、世界规则、章节连续性、风格设定和知识文档五类查询，输出 Hit@K、MRR、Context Precision、Context Recall 和 reranker 平均耗时。
 - Prompt 模板只声明需要哪些上下文；Context Broker / Resolver 负责读取、预算、过滤、摘要和组装。
 - RAG 与上下文组装的失败要在 preview 或 trace 中可解释，不能静默丢 required context。
+- 短剧参考剧本必须由短剧项目显式选择，不能默认把所有启用文档混入短剧生成。短剧 Context Resolver 应记录文档版本、命中 chunk、预算和截断信息；PromptAsset 不得直接读取知识库。
+- 短剧工作流当前尚未接入知识库检索。完成专用绑定和 Context Resolver 之前，上传成功或索引成功都不能被解释为短剧生成已经使用了参考剧本。
 
 ## 示例
 

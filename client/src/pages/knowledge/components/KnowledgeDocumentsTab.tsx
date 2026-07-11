@@ -4,7 +4,6 @@ import { Upload, FileText, X } from "lucide-react";
 import type { KnowledgeDocumentStatus, KnowledgeDocumentSummary } from "@ai-novel/shared/types/knowledge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import OpenInCreativeHubButton from "@/components/creativeHub/OpenInCreativeHubButton";
 import SelectField from "@/components/common/SelectField";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AppDialogContent, Dialog } from "@/components/ui/dialog";
@@ -177,10 +176,6 @@ export default function KnowledgeDocumentsTab({
             </Button>
           ) : (
             <>
-              <OpenInCreativeHubButton
-                bindings={{ knowledgeDocumentIds: [document.id] }}
-                label="在创作中枢中继续"
-              />
               <Button asChild size="sm" variant="outline">
                 <Link to={`/book-analysis?documentId=${document.id}`}>新建拆书</Link>
               </Button>

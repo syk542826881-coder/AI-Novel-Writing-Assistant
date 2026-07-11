@@ -6,7 +6,6 @@ import type {
   StyleProfileFeature,
 } from "@ai-novel/shared/types/styleEngine";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import OpenInCreativeHubButton from "@/components/creativeHub/OpenInCreativeHubButton";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { getNovelDetail, getNovelList } from "@/api/novel";
 import { queryKeys } from "@/api/queryKeys";
@@ -506,7 +505,6 @@ export default function WritingFormulaPage() {
           <div className="text-sm font-medium uppercase tracking-[0.18em] text-slate-500">Style Engine V2</div>
           <div className="text-2xl font-semibold tracking-tight text-slate-950">写法引擎</div>
         </div>
-        <OpenInCreativeHubButton bindings={{ styleProfileId: selectedProfileId || null }} label="把这套写法带去创作中枢" />
       </div>
 
       {message ? <div className="rounded-2xl border bg-muted/30 px-4 py-3 text-sm">{message}</div> : null}

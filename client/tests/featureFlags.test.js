@@ -21,3 +21,9 @@ test("router gates /drama and the default navigation keeps it hidden", () => {
   assert.match(router, /featureFlags\.dramaV1Enabled/);
   assert.doesNotMatch(sidebar, /to:\s*"\/drama"/);
 });
+
+test("default desktop navigation hides closed guidance and creative hub entries", () => {
+  const sidebar = fs.readFileSync(path.join(root, "src/components/layout/Sidebar.tsx"), "utf8");
+  assert.doesNotMatch(sidebar, /to:\s*"\/help"/);
+  assert.doesNotMatch(sidebar, /to:\s*"\/creative-hub"/);
+});

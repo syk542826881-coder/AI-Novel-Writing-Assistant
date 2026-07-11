@@ -205,9 +205,6 @@ export default function CreativeCockpitPage() {
                 <Link to="/creative-cockpit/demo">打开演示</Link>
               </Button>
             )}
-            <Button asChild variant="outline" size="sm">
-              <Link to="/help">新手上路</Link>
-            </Button>
           </div>
         </div>
 

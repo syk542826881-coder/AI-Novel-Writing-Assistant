@@ -82,7 +82,7 @@ export function HomeNextActionPanel(props: {
               {props.action.reason}
             </div>
           </div>
-          <div className="grid gap-2 sm:grid-cols-3 lg:min-w-64 lg:grid-cols-1">
+          <div className="grid gap-2 sm:grid-cols-2 lg:min-w-64 lg:grid-cols-1">
             <Button asChild size="lg">
               <Link to={DIRECTOR_CREATE_LINK}>
                 <PlusCircle className="mr-2 h-4 w-4" aria-hidden="true" />
@@ -91,9 +91,6 @@ export function HomeNextActionPanel(props: {
             </Button>
             <Button asChild size="lg" variant="outline">
               <Link to={MANUAL_CREATE_LINK}>手动创建小说</Link>
-            </Button>
-            <Button asChild size="lg" variant="outline">
-              <Link to="/help">新手上路</Link>
             </Button>
           </div>
         </CardContent>

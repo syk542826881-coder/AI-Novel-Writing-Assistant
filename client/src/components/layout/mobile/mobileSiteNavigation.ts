@@ -52,7 +52,7 @@ export const MOBILE_ROUTE_PATTERNS: MobileRoutePattern[] = [
 const primaryNavItems: MobileNavItem[] = [
   { key: "home", label: "首页", to: "/", group: "home" },
   { key: "novels", label: "小说", to: "/novels", group: "novels" },
-  { key: "creation", label: "创作", to: "/creative-hub", group: "creation" },
+  { key: "creation", label: "短剧", to: "/creative-cockpit", group: "creation" },
   { key: "tasks", label: "任务", to: "/tasks", group: "tasks" },
   { key: "more", label: "更多", to: "", group: "more" },
 ];
@@ -61,7 +61,6 @@ const moreNavGroups: MobileNavGroup[] = [
   {
     title: "创作辅助",
     items: [
-      { key: "help", label: "新手上路", to: "/help", group: "more" },
       { key: "creative-cockpit", label: "短剧驾驶舱", to: "/creative-cockpit", group: "creation" },
       { key: "book-analysis", label: "拆书", to: "/book-analysis", group: "creation" },
       { key: "auto-director-follow-ups", label: "导演跟进", to: "/auto-director/follow-ups", group: "tasks" },

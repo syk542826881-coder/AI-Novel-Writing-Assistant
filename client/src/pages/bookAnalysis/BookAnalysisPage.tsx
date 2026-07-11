@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import OpenInCreativeHubButton from "@/components/creativeHub/OpenInCreativeHubButton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import BookAnalysisBudgetAdjustDialog from "./components/BookAnalysisBudgetAdjustDialog";
 import BookAnalysisCharacterPanel from "./components/BookAnalysisCharacterPanel";
@@ -105,15 +104,6 @@ export default function BookAnalysisPage() {
           onSubmit={handleBudgetSubmit}
         />
       ) : null}
-      <div className="flex justify-end">
-        <OpenInCreativeHubButton
-          bindings={{
-            bookAnalysisId: workspace.selectedAnalysisId || null,
-            knowledgeDocumentIds: workspace.selectedDocumentId ? [workspace.selectedDocumentId] : [],
-          }}
-          label="拆书结果发往创作中枢"
-        />
-      </div>
       <div className="grid gap-4 xl:grid-cols-[240px_minmax(0,1fr)]">
         <BookAnalysisSidebar
           keyword={workspace.keyword}
