@@ -25,6 +25,9 @@ export interface StructuredInvokeResult<T> {
   repairAttempts: number;
   diagnostics: StructuredOutputDiagnostics;
   tokenUsage?: LlmTokenUsageSnapshot | null;
+  /** Actual provider/model used by a live invocation, including fallback targets. */
+  provider?: LLMProvider;
+  model?: string;
 }
 
 export interface StructuredInvokeRawParseInput<T> {

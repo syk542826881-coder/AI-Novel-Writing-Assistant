@@ -234,7 +234,7 @@ async function invokeStructuredAttempt<T>(input: {
       fallbackUsed: input.fallbackUsed,
       reasoningForcedOff: resolved.reasoningForcedOff,
     });
-    return parseStructuredLlmRawContentDetailed({
+    const parsed = await parseStructuredLlmRawContentDetailed({
       rawContent,
       schema: input.baseInput.schema,
       tokenUsage: extractLlmTokenUsage(result),
@@ -257,6 +257,11 @@ async function invokeStructuredAttempt<T>(input: {
       fallbackUsed: input.fallbackUsed,
       reasoningForcedOff: resolved.reasoningForcedOff,
     });
+    return {
+      ...parsed,
+      provider: resolved.provider,
+      model: resolved.model,
+    };
   } catch (error) {
     const category = error instanceof StructuredOutputError
       ? error.category
